@@ -328,3 +328,64 @@ printf "  ${BD}${W}Fix broken tools:${NC} roxx-heal\n"
 printf "  ${BD}${W}Test banner:${NC}    roxx-banner\n"
 printf "\n"
 printf "  ${DM}${R}Born in the abyss. Gets deadlier every session. ☠${NC}\n\n"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# BONUS STEP A — ANTIGRAVITY AGENT SKILLS (~/.agents/)
+# ═══════════════════════════════════════════════════════════════════════════
+if [[ -d "$SCRIPT_DIR/agents" ]]; then
+  step "BONUS A — Antigravity agent skills + rules"
+  AGENTS_DIR="$HOME/.agents"
+  mkdir -p "$AGENTS_DIR/skills/devil-core" \
+           "$AGENTS_DIR/skills/report-writer" \
+           "$AGENTS_DIR/skills/script-writer" \
+           "$AGENTS_DIR/skills/caveman" \
+           "$AGENTS_DIR/rules"
+
+  cp "$SCRIPT_DIR/agents/AGENTS.md"                              "$AGENTS_DIR/AGENTS.md"
+  cp "$SCRIPT_DIR/agents/skills.json"                            "$AGENTS_DIR/skills.json"
+  cp "$SCRIPT_DIR/agents/rules/roxx-workspace.md"                "$AGENTS_DIR/rules/roxx-workspace.md"
+  cp "$SCRIPT_DIR/agents/skills/devil-core/SKILL.md"             "$AGENTS_DIR/skills/devil-core/SKILL.md"
+  cp "$SCRIPT_DIR/agents/skills/report-writer/SKILL.md"          "$AGENTS_DIR/skills/report-writer/SKILL.md"
+  cp "$SCRIPT_DIR/agents/skills/script-writer/SKILL.md"          "$AGENTS_DIR/skills/script-writer/SKILL.md"
+  cp "$SCRIPT_DIR/agents/skills/caveman/SKILL.md"                "$AGENTS_DIR/skills/caveman/SKILL.md"
+  cp "$SCRIPT_DIR/agents/skills/devil-modules/"* "$AGENTS_DIR/skills/" 2>/dev/null || true
+  log "Agent skills deployed to $AGENTS_DIR ✓"
+
+  # Antigravity global rule
+  if [[ -d "$SCRIPT_DIR/antigravity/rules" ]]; then
+    AGY_RULES_DIR="$HOME/.config/antigravity/rules" # fallback path
+    command -v antigravity &>/dev/null && AGY_RULES_DIR="/root/.gemini/config/rules"
+    mkdir -p "$AGY_RULES_DIR"
+    cp "$SCRIPT_DIR/antigravity/rules/roxx-core.md" "$AGY_RULES_DIR/roxx-core.md"
+    log "Antigravity rule deployed → $AGY_RULES_DIR/roxx-core.md ✓"
+  fi
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# BONUS STEP B — HOME MDs (CLAUDE.md, HUNT_CHECKLIST, etc.)
+# ═══════════════════════════════════════════════════════════════════════════
+if [[ -d "$SCRIPT_DIR/home-mds" ]]; then
+  step "BONUS B — Home markdown context files"
+  cp "$SCRIPT_DIR/home-mds/CLAUDE.md"         "$HOME/CLAUDE.md"
+  cp "$SCRIPT_DIR/home-mds/CLAUDE1.md"        "$HOME/CLAUDE1.md"
+  cp "$SCRIPT_DIR/home-mds/OC.md"             "$HOME/OC.md"
+  cp "$SCRIPT_DIR/home-mds/MASTER_PROMPT.md"  "$HOME/MASTER_PROMPT.md"
+  cp "$SCRIPT_DIR/home-mds/HUNT_CHECKLIST.md" "$HOME/HUNT_CHECKLIST.md"
+  cp "$SCRIPT_DIR/home-mds/AGENTS_home.md"    "$HOME/AGENTS.md"
+  log "Home MDs deployed to ~ ✓"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# BONUS STEP C — TOOL CONFIGS (nuclei, subfinder, httpx, katana)
+# ═══════════════════════════════════════════════════════════════════════════
+if [[ -d "$SCRIPT_DIR/tool-configs" ]]; then
+  step "BONUS C — Tool configs (nuclei, subfinder, httpx, katana)"
+  for tool in nuclei subfinder httpx katana; do
+    src="$SCRIPT_DIR/tool-configs/$tool/config.yaml"
+    dst_dir="$HOME/.config/$tool"
+    [[ -f "$src" ]] || continue
+    mkdir -p "$dst_dir"
+    cp "$src" "$dst_dir/config.yaml"
+    log "$tool config → $dst_dir/config.yaml ✓"
+  done
+fi

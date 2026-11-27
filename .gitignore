@@ -5,3 +5,6 @@ node_modules/
 *.log
 *.bak*
 .cache/
+findings/
+*.zip
+*.tar.gz

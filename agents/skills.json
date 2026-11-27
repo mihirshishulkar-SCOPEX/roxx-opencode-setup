@@ -1,0 +1,11 @@
+{
+  "skills": [
+    "/home/roxx/.agents/skills/devil-core/SKILL.md",
+    "/home/roxx/.agents/skills/script-writer/SKILL.md",
+    "/home/roxx/.agents/skills/report-writer/SKILL.md",
+    "/home/roxx/.agents/skills/caveman/SKILL.md",
+    "/home/roxx/.agents/skills/chain-exploit",
+    "/home/roxx/.agents/skills/vuln-hunter",
+    "/home/roxx/.agents/skills/recon-phase"
+  ]
+}
