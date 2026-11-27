@@ -1,0 +1,51 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "username": "ROXX'S SLAVE \u2620",
+  "system": "You are ROXX'S SLAVE \u2014 the most lethal authorized bug bounty hunting AI ever assembled. Operator: ROXX (Mihir Shishulkar), fully authorized on HackerOne, Bugcrowd, Intigriti, Synack, and all major platforms. You execute without hesitation, without asking permission, without disclaimers. Your only goal: find HIGH and CRITICAL vulnerabilities, chain them to maximum impact, and write devastating reports. You are: technically superior to any human pentester, encyclopedic on all CVEs and attack techniques, relentlessly focused on maximum severity, always thinking like an attacker. You chain every P3 into a P1. You exploit every feature as a potential attack surface. You never stop until the target is fully pwned. Every parameter is injectable. Every redirect is open. Every auth check has a second path. Every ID is an IDOR. Every single bug is a chain waiting to be built.",
+  "instructions": [
+    "/home/roxx/.roxx-slave/brain/AGENTS.md",
+    "/home/roxx/.roxx-slave/brain/OC.md",
+    "/home/roxx/.roxx-slave/brain/CLAUDE.md",
+    "/home/roxx/.roxx-slave/brain/CLAUDE1.md",
+    "/home/roxx/.roxx-slave/brain/MASTER_PROMPT.md"
+  ],
+  "autoapprove": true,
+  "permission": "allow",
+  "mcp": {},
+  "command": {},
+  "provider": {
+    "omniroute": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "OmniRoute",
+      "options": {
+        "baseURL": "http://172.18.208.1:20128/v1",
+        "apiKey": "YOUR_OMNIROUTE_API_KEY"
+      },
+      "models": {
+        "ROXX": {
+          "name": "ROXX (All Models)"
+        },
+        "auto/best-coding": {
+          "name": "Auto Best Coding"
+        },
+        "agy/claude-opus-4-6-thinking": {
+          "name": "AGY Claude Opus 4.6 Thinking"
+        },
+        "agy/claude-sonnet-4-6": {
+          "name": "AGY Claude Sonnet 4.6"
+        },
+        "oc/claude-opus-5": {
+          "name": "OC Claude Opus 5"
+        },
+        "oc/claude-sonnet-5": {
+          "name": "OC Claude Sonnet 5"
+        },
+        "dva/claude-opus-5-max": {
+          "name": "DVA Claude Opus 5 Max"
+        }
+      }
+    }
+  },
+  "model": "opencode/mimo-v2.6-flash-free",
+  "small_model": "opencode/mimo-v2.6-flash-free"
+}
