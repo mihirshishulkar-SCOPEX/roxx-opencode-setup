@@ -9,72 +9,86 @@
  ╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝
 ```
 
-**ROXX'S SLAVE — OpenCode AI Setup v888 ABYSS**  
-*Authorized bug bounty hunting AI for OpenCode*
+**ROXX'S SLAVE — OpenCode Full Setup v888 ABYSS**  
+*Everything. One command. Fresh machine to fully armed in 60 seconds.*
 
 ![OpenCode](https://img.shields.io/badge/OpenCode-v1.19+-red?style=flat-square)
-![Platform](https://img.shields.io/badge/Platform-Linux-black?style=flat-square)
-![License](https://img.shields.io/badge/Authorized-H1%20%7C%20Bugcrowd%20%7C%20Intigriti%20%7C%20Synack-cc0000?style=flat-square)
+![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20WSL-black?style=flat-square)
+![Auth](https://img.shields.io/badge/Auth-H1%20%7C%20Bugcrowd%20%7C%20Intigriti%20%7C%20Synack-cc0000?style=flat-square)
 
 </div>
 
 ---
 
-## ⚡ One-Shot Install
+## ⚡ One Command Install
 
 ```bash
-# Clone and run — that's it
 git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup
 cd roxx-opencode-setup
 bash install.sh
 ```
 
-> Installs OpenCode binary (if missing), deploys config, theme, brain, skills, and plugins in one shot. Asks for your OmniRoute API key interactively.
+That's it. Everything installs automatically — OpenCode binary, config, theme, brain, banner, hunt engine, shell aliases.
 
 ---
 
 ## 🚀 Install Options
 
 ```bash
-# Full install (binary + config)
+# Full install — downloads opencode + everything, asks for API key
 bash install.sh
 
-# Config only (opencode already installed)
+# Full install — API key inline, zero prompts
+bash install.sh --key sk-YOUR_OMNIROUTE_KEY
+
+# Config only — opencode already installed, just deploy ROXX config
 bash install.sh --config-only
 
-# Pass API key inline — no prompt
-bash install.sh --key sk-YOUR_KEY_HERE
-
-# Config only + key inline
-bash install.sh --config-only --key sk-YOUR_KEY_HERE
+# Config only + key inline — fastest
+bash install.sh --config-only --key sk-YOUR_OMNIROUTE_KEY
 ```
 
 ---
 
-## 📁 What Gets Deployed
+## 📦 What Gets Installed
 
 ```
 ~/.config/opencode/
-├── opencode.jsonc          ← Main config (OmniRoute, models, system prompt, autoapprove)
-├── tui.json                ← TUI theme (roxx dark red)
-├── package.json            ← Plugin: @opencode-ai/plugin
+├── opencode.jsonc                      ← Main config (OmniRoute, 7 models, system prompt, autoapprove)
+├── tui.json                            ← TUI theme pointer → roxx
+├── package.json                        ← @opencode-ai/plugin dependency
+├── node_modules/                       ← Auto-installed by installer
 ├── themes/
-│   └── roxx.json           ← Custom ROXX red/black terminal theme
+│   └── roxx.json                       ← Blood-red on black terminal theme
 └── skills/
     └── target-code-automation/
-        └── SKILL.md        ← Autonomous code ingestion + attack surface skill
+        └── SKILL.md                    ← Autonomous code ingestion + attack surface skill
 
-~/.roxx-slave/brain/
-├── AGENTS.md               ← Core AI persona + authorization context
-├── OC.md                   ← Session boot protocol (checks target, tools, resumes)
-├── CLAUDE.md               ← Claude Code project context
-├── CLAUDE1.md              ← H1/Bugcrowd/Intigriti platform notes
-└── MASTER_PROMPT.md        ← Full parallel recon+attack protocol
+~/.roxx-slave/
+├── brain/
+│   ├── AGENTS.md                       ← Core AI identity, auth context, output format
+│   ├── OC.md                           ← Session boot protocol (checks target, tools, resumes)
+│   ├── CLAUDE.md                       ← Claude Code project context
+│   ├── CLAUDE1.md                      ← Platform notes (H1/Bugcrowd/Intigriti rules)
+│   └── MASTER_PROMPT.md                ← 5-phase parallel recon → enum → attack → chain → report
+└── scripts/
+    ├── roxx-banner                     ← 14-phase boot animation (matrix rain → war cry)
+    ├── roxx-healer.sh                  ← Mega auto-healer (fixes 14 failure classes)
+    └── hunt.sh                         ← 25-phase autonomous bug bounty engine
+
+/usr/local/bin/opencode (or ~/.local/bin/opencode)
+    └── opencode-wrapper.sh             ← Interceptor: auto-loads banner + sets ROXX theme
+
+~/findings/                             ← Pre-created output directory
+    └── {critical,high,medium,recon,chains,js,params,screenshots}/
 ```
 
 ---
 
-## 🔧 Manual Setup (step by step)
+## 🔧 Manual Step-by-Step
+
+<details>
+<summary>Expand if you want to do it manually</summary>
 
 ### 1. Install OpenCode
 ```bash
@@ -83,15 +97,18 @@ curl -fsSL https://opencode.ai/install | bash
 npm install -g opencode-ai
 ```
 
-### 2. Clone this repo
+### 2. Clone
 ```bash
 git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup
 cd roxx-opencode-setup
 ```
 
-### 3. Deploy config
+### 3. Config
 ```bash
-mkdir -p ~/.config/opencode/themes ~/.config/opencode/skills/target-code-automation ~/.roxx-slave/brain
+mkdir -p ~/.config/opencode/themes \
+         ~/.config/opencode/skills/target-code-automation \
+         ~/.roxx-slave/{brain,scripts} \
+         ~/findings/{critical,high,medium,recon,chains}
 
 cp config/opencode.jsonc ~/.config/opencode/opencode.jsonc
 cp config/tui.json       ~/.config/opencode/tui.json
@@ -102,29 +119,56 @@ cp skills/target-code-automation/SKILL.md \
 cp brain/*               ~/.roxx-slave/brain/
 ```
 
-### 4. Install plugins
+### 4. Scripts
+```bash
+cp scripts/roxx-banner    ~/.roxx-slave/scripts/roxx-banner
+cp scripts/roxx-healer.sh ~/.roxx-slave/scripts/roxx-healer.sh
+cp scripts/hunt.sh        ~/.roxx-slave/scripts/hunt.sh
+chmod +x ~/.roxx-slave/scripts/*
+
+# Banner accessible system-wide
+sudo cp scripts/roxx-banner /usr/local/bin/roxx-banner
+sudo chmod +x /usr/local/bin/roxx-banner
+
+# OpenCode wrapper (shows banner on launch + sets theme)
+sudo cp scripts/opencode-wrapper.sh /usr/local/bin/opencode
+```
+
+### 5. Plugins
 ```bash
 cd ~/.config/opencode && npm install
 ```
 
-### 5. Set your API key
+### 6. API Key
 ```bash
 nano ~/.config/opencode/opencode.jsonc
-# Replace YOUR_OMNIROUTE_API_KEY with your actual OmniRoute key
+# Replace YOUR_OMNIROUTE_API_KEY with your actual key
 ```
 
-### 6. Launch
+### 7. Shell aliases
+```bash
+echo '
+alias hunt="bash $HOME/.roxx-slave/scripts/hunt.sh"
+alias roxx-heal="bash $HOME/.roxx-slave/scripts/roxx-healer.sh"
+alias roxx-banner="bash $HOME/.roxx-slave/scripts/roxx-banner"
+export OPENCODE_THEME=roxx
+' >> ~/.bashrc && source ~/.bashrc
+```
+
+### 8. Launch
 ```bash
 opencode
 ```
 
+</details>
+
 ---
 
-## 🤖 Models (via OmniRoute Provider)
+## 🤖 Models (OmniRoute Provider)
 
-| Model Slug | Display Name |
+| Slug | Name |
 |---|---|
-| `ROXX` | ROXX (All Models — auto-pick best) |
+| `ROXX` | ROXX — All Models (auto-picks best) |
 | `auto/best-coding` | Auto Best Coding |
 | `agy/claude-opus-4-6-thinking` | AGY Claude Opus 4.6 Thinking |
 | `agy/claude-sonnet-4-6` | AGY Claude Sonnet 4.6 |
@@ -136,23 +180,23 @@ opencode
 
 ## 🧠 Brain Files
 
-Auto-loaded as instruction context into every session:
+Auto-loaded as instruction context into every OpenCode session:
 
 | File | Purpose |
 |---|---|
-| `AGENTS.md` | Core AI identity, authorization context, output format |
-| `OC.md` | Session boot — checks target, tool health, resumes last hunt |
-| `CLAUDE.md` | Claude Code project context with quick-hunt bash aliases |
-| `CLAUDE1.md` | Per-platform notes (H1 CVSS, Bugcrowd VRT, Intigriti rules) |
-| `MASTER_PROMPT.md` | Full 5-phase parallel attack protocol (recon→enum→attack→chain→report) |
+| `AGENTS.md` | Core identity, authorization, `[FOUND-CRITICAL]` output format |
+| `OC.md` | Session boot — auto-checks target, tool health, resumes last hunt |
+| `CLAUDE.md` | Claude Code project context with quick bash hunt commands |
+| `CLAUDE1.md` | Platform notes — H1 CVSS rules, Bugcrowd VRT, Intigriti limits |
+| `MASTER_PROMPT.md` | Full 5-phase parallel attack: recon→enum→attack→chain→report |
 
 ---
 
-## 🎨 ROXX Theme
+## 🎨 ROXX Theme — `roxx.json`
 
-Custom dark terminal theme — blood red on black:
+Blood red on pure black. Applied automatically on every `opencode` launch.
 
-| Token | Color |
+| Token | Hex |
 |---|---|
 | Primary | `#CC0000` |
 | Accent | `#FF0000` |
@@ -163,33 +207,74 @@ Custom dark terminal theme — blood red on black:
 
 ---
 
-## 🛠 Skills
+## 🛠 Scripts
 
-### `target-code-automation`
-Invoke with `/target-code-automation /path/to/target` — autonomously:
-- Ingests entire target codebase (no files skipped)
-- Builds full call graph + data-flow map
-- Flags anomalies humans miss (dead code, hardcoded creds, deserialization, race-prone ops)
-- Generates fuzzers, tracers, payload encoders in the target's own language
-- Self-modifies based on responses — escalates every run
+### `roxx-banner` — Boot animation
+14-phase terminal animation on every opencode launch:
+matrix rain → boot sequence → tool scan → CVE feed → exploit chain → war cry
+
+```bash
+# Test it standalone
+bash ~/.roxx-slave/scripts/roxx-banner
+
+# Fast mode (no delays — good for CI/slow terminals)
+ROXX_FAST=1 bash ~/.roxx-slave/scripts/roxx-banner
+```
+
+### `hunt.sh` — 25-Phase Autonomous Engine
+```bash
+# Basic
+hunt target.com
+
+# With platform + bounty estimate
+hunt target.com HackerOne 5000
+
+# Full args
+hunt target.com Bugcrowd 2500 target-id-001
+```
+
+Phases: subdomain enum → live detection → crawl → JS analysis → XSS → SQLi → SSRF → XXE → auth bypass → IDOR → GraphQL → WebSocket → cloud → S3 → ATO chain → race condition → file upload → deserialization → SSTI → CSP → chain all → report
+
+### `roxx-healer.sh` — Mega Auto-Healer
+Fixes 14 failure classes automatically with no user input:
+```bash
+roxx-heal
+# Fixes: DNS, SSL, PATH, broken apt/npm/go, opencode binary, 
+#        node version, python, cron, shell RC, WSL-specific issues
+```
 
 ---
 
-## ⚡ Quick Hunt (after install)
+## 🎯 Skills
+
+### `target-code-automation`
+Invoke in any OpenCode session with `/target-code-automation /path/to/target`:
+
+- **Ingests** entire codebase — no files skipped (hidden, vendor, .git, node_modules)
+- **Maps** full call graph + data-flow: every source → sink path
+- **Flags** anomalies humans miss: dead endpoints, hardcoded creds, deserialization, race-prone ops, feature-flag auth bypasses
+- **Generates** fuzzers, tracers, payload encoders *in the target's own language*
+- **Self-modifies** — escalates probes based on every response received
+
+---
+
+## ⚡ After Install
 
 ```bash
-# Start opencode
+# Reload shell
+source ~/.bashrc
+
+# Launch OpenCode (shows ROXX banner, loads brain, sets theme)
 opencode
 
-# In session — give it a target:
-"Hunt target.com for critical vulns"
+# Hunt a target
+hunt target.com
 
-# It will auto-run MASTER_PROMPT protocol:
-# Phase 1: subfinder + crt.sh + waybackurls + gau (parallel)
-# Phase 2: httpx live detection
-# Phase 3: nuclei + dalfox + sqlmap + ssrf + subzy (parallel)
-# Phase 4: chain all findings to max severity
-# Phase 5: write H1/Bugcrowd report
+# Fix broken tools
+roxx-heal
+
+# Test banner standalone
+roxx-banner
 ```
 
 ---

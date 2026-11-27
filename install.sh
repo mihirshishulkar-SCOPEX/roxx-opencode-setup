@@ -1,36 +1,68 @@
 #!/usr/bin/env bash
-# ============================================================
-# ROXX OpenCode Setup — One-Shot Installer
-# ============================================================
-# Usage:
-#   bash install.sh                 # full install
-#   bash install.sh --config-only   # skip opencode binary install
-#   bash install.sh --key sk-xxx    # pass OmniRoute API key inline
-# ============================================================
+# ╔══════════════════════════════════════════════════════════════════════════╗
+# ║  ROXX'S SLAVE — MEGA INSTALLER v888 ABYSS                               ║
+# ║  Installs EVERYTHING: OpenCode binary, config, theme, brain, scripts     ║
+# ║  One command. Zero interaction needed. Full autonomy.                    ║
+# ╚══════════════════════════════════════════════════════════════════════════╝
+#
+# USAGE:
+#   bash install.sh                      # full install, ask for API key
+#   bash install.sh --key sk-YOURKEY     # full install, inject key inline
+#   bash install.sh --config-only        # skip opencode binary download
+#   bash install.sh --config-only --key sk-YOURKEY
+#
+# WHAT IT INSTALLS:
+#   ├── opencode binary (v1.19+)         → /usr/local/bin/opencode (or ~/.local/bin)
+#   ├── opencode config                  → ~/.config/opencode/opencode.jsonc
+#   ├── ROXX theme                       → ~/.config/opencode/themes/roxx.json
+#   ├── target-code-automation skill     → ~/.config/opencode/skills/
+#   ├── plugin deps (@opencode-ai/plugin)→ ~/.config/opencode/node_modules/
+#   ├── brain instructions (5 files)     → ~/.roxx-slave/brain/
+#   ├── roxx-banner (boot animation)     → ~/.roxx-slave/scripts/roxx-banner
+#   ├── roxx-healer (auto-fix broken tools) → ~/.roxx-slave/scripts/roxx-healer.sh
+#   ├── hunt.sh (25-phase engine)        → ~/.roxx-slave/scripts/hunt.sh
+#   ├── opencode interceptor wrapper     → /usr/local/bin/opencode (or ~/.local/bin)
+#   ├── shell aliases: hunt / roxx-heal  → ~/.bashrc / ~/.zshrc
+#   └── findings directory               → ~/findings/{critical,high,medium,recon,chains}
+# ═══════════════════════════════════════════════════════════════════════════
 
 set -euo pipefail
 
-RED='\033[0;31m'; BOLD='\033[1m'; RESET='\033[0m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
+# ── Colors ────────────────────────────────────────────────────────────────
+R=$'\e[0;31m'; BR=$'\e[1;31m'; G=$'\e[0;32m'; BG=$'\e[1;32m'
+Y=$'\e[0;33m'; BY=$'\e[1;33m'; W=$'\e[1;37m'; DM=$'\e[2m'; NC=$'\e[0m'; BD=$'\e[1m'
 
-log()  { echo -e "${BOLD}${GREEN}[+]${RESET} $*"; }
-warn() { echo -e "${BOLD}${YELLOW}[!]${RESET} $*"; }
-die()  { echo -e "${BOLD}${RED}[✗]${RESET} $*"; exit 1; }
+log()  { printf "${BG}[+]${NC} %s\n" "$*"; }
+warn() { printf "${BY}[!]${NC} %s\n" "$*"; }
+die()  { printf "${BR}[✗]${NC} %s\n" "$*"; exit 1; }
+step() { printf "\n${BD}${BR}══ %s ══${NC}\n" "$*"; }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_ONLY=false
 API_KEY=""
 
-# Parse args
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --config-only) CONFIG_ONLY=true ;;
-    --key) API_KEY="$2"; shift ;;
-    *) die "Unknown arg: $1" ;;
+    --key) API_KEY="${2:-}"; shift ;;
+    -h|--help)
+      grep '^# ' "$0" | sed 's/^# //' | head -30
+      exit 0 ;;
+    *) warn "Unknown arg: $1" ;;
   esac
   shift
 done
 
-echo -e "${BOLD}${RED}"
+# ── Detect environment ────────────────────────────────────────────────────
+IS_ROOT=0; [[ "$(id -u)" == "0" ]] && IS_ROOT=1
+SUDO="";   [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && SUDO="sudo"
+BIN_DIR="/usr/local/bin"
+[[ $IS_ROOT -eq 0 ]] && BIN_DIR="$HOME/.local/bin"
+mkdir -p "$BIN_DIR" 2>/dev/null || true
+
+# ── Banner ────────────────────────────────────────────────────────────────
+clear 2>/dev/null || true
+printf "${BR}"
 cat << 'BANNER'
  ██████╗  ██████╗ ██╗  ██╗██╗  ██╗
  ██╔══██╗██╔═══██╗╚██╗██╔╝╚██╗██╔╝
@@ -38,86 +70,261 @@ cat << 'BANNER'
  ██╔══██╗██║   ██║ ██╔██╗  ██╔██╗ 
  ██║  ██║╚██████╔╝██╔╝ ██╗██╔╝ ██╗
  ╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝
- ROXX'S SLAVE — OpenCode Setup v888
 BANNER
-echo -e "${RESET}"
+printf "${NC}"
+printf "${DM}${W}  ROXX'S SLAVE — OpenCode Mega Installer v888 ABYSS${NC}\n"
+printf "${DM}${R}  ─────────────────────────────────────────────────${NC}\n\n"
 
-# ── 1. Install OpenCode binary ────────────────────────────────
-if ! $CONFIG_ONLY; then
-  if command -v opencode &>/dev/null; then
-    OC_VER=$(opencode --version 2>/dev/null || echo "?")
-    warn "opencode already installed (v${OC_VER}). Skipping binary install."
-  else
-    log "Installing opencode binary..."
-    curl -fsSL https://opencode.ai/install | bash || \
-      npm install -g opencode-ai 2>/dev/null || \
-      die "Could not install opencode — install manually: https://opencode.ai"
-    log "opencode installed → $(opencode --version)"
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 1 — DEPENDENCIES (node, npm, curl)
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 1 — Checking dependencies"
+
+_need_node() {
+  node --version &>/dev/null && npm --version &>/dev/null && return 0
+  warn "Node.js not found — installing..."
+  # Try nvm first (cleanest)
+  if ! command -v nvm &>/dev/null; then
+    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash &>/dev/null || true
+    export NVM_DIR="$HOME/.nvm"
+    # shellcheck disable=SC1090
+    [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh" 2>/dev/null || true
   fi
+  if command -v nvm &>/dev/null 2>/dev/null; then
+    nvm install --lts &>/dev/null && nvm use --lts &>/dev/null
+    log "Node.js $(node --version) installed via nvm"
+    return 0
+  fi
+  # Fallback: apt/pkg
+  $SUDO apt-get install -y nodejs npm &>/dev/null 2>&1 || \
+  $SUDO pacman -S --noconfirm nodejs npm &>/dev/null 2>&1 || \
+  $SUDO dnf install -y nodejs npm &>/dev/null 2>&1 || \
+  die "Cannot install Node.js — install it manually: https://nodejs.org"
+  log "Node.js $(node --version) installed"
+}
+
+command -v curl &>/dev/null || { $SUDO apt-get install -y curl 2>/dev/null || die "curl required"; }
+_need_node
+log "curl  ✓  node $(node --version)  ✓  npm $(npm --version) ✓"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 2 — INSTALL OPENCODE BINARY
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 2 — OpenCode binary"
+
+if $CONFIG_ONLY; then
+  warn "--config-only: skipping binary install"
+elif command -v opencode &>/dev/null && opencode --version &>/dev/null 2>&1; then
+  OC_VER=$(opencode --version 2>/dev/null || echo "?")
+  log "opencode already installed (v${OC_VER}) — skipping"
+else
+  log "Downloading opencode..."
+  # Method 1: official installer
+  if curl -fsSL --max-time 30 https://opencode.ai/install | bash 2>/dev/null; then
+    log "Installed via opencode.ai/install"
+  # Method 2: npm global
+  elif npm install -g opencode-ai 2>/dev/null; then
+    log "Installed via npm"
+  else
+    die "Could not install opencode binary. Install manually: https://opencode.ai"
+  fi
+  log "opencode $(opencode --version 2>/dev/null) ✓"
 fi
 
-# ── 2. Config directory ──────────────────────────────────────
-OC_CONFIG="${HOME}/.config/opencode"
-BRAIN_DIR="${HOME}/.roxx-slave/brain"
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 3 — DIRECTORIES
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 3 — Creating directory structure"
 
-log "Creating directories..."
-mkdir -p "$OC_CONFIG/themes" "$OC_CONFIG/skills/target-code-automation" "$BRAIN_DIR"
+OC_CONFIG="$HOME/.config/opencode"
+SLAVE_DIR="$HOME/.roxx-slave"
+BRAIN_DIR="$SLAVE_DIR/brain"
+SCRIPTS_DIR="$SLAVE_DIR/scripts"
+FINDINGS_DIR="$HOME/findings"
 
-# ── 3. Deploy config files ───────────────────────────────────
-log "Deploying config files..."
+mkdir -p \
+  "$OC_CONFIG/themes" \
+  "$OC_CONFIG/skills/target-code-automation" \
+  "$BRAIN_DIR" \
+  "$SCRIPTS_DIR" \
+  "$FINDINGS_DIR"/{critical,high,medium,recon,chains,js,params,screenshots}
 
-cp "$SCRIPT_DIR/config/tui.json"     "$OC_CONFIG/tui.json"
+log "Directories created ✓"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 4 — OPENCODE CONFIG
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 4 — Deploying OpenCode config"
+
+# Main config — backup existing
+if [[ -f "$OC_CONFIG/opencode.jsonc" ]]; then
+  cp "$OC_CONFIG/opencode.jsonc" "$OC_CONFIG/opencode.jsonc.bak.$(date +%s)"
+  warn "Backed up existing config"
+fi
+
+cp "$SCRIPT_DIR/config/tui.json"  "$OC_CONFIG/tui.json"
 cp "$SCRIPT_DIR/config/package.json" "$OC_CONFIG/package.json"
-cp "$SCRIPT_DIR/themes/roxx.json"    "$OC_CONFIG/themes/roxx.json"
+log "tui.json + package.json ✓"
+
+# Inject API key into main config
+if [[ -n "$API_KEY" ]]; then
+  sed "s/YOUR_OMNIROUTE_API_KEY/${API_KEY}/" \
+    "$SCRIPT_DIR/config/opencode.jsonc" > "$OC_CONFIG/opencode.jsonc"
+  log "opencode.jsonc deployed + API key injected ✓"
+else
+  cp "$SCRIPT_DIR/config/opencode.jsonc" "$OC_CONFIG/opencode.jsonc"
+  log "opencode.jsonc deployed ✓"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 5 — THEME
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 5 — ROXX theme"
+cp "$SCRIPT_DIR/themes/roxx.json" "$OC_CONFIG/themes/roxx.json"
+log "ROXX dark-red theme deployed ✓"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 6 — SKILLS
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 6 — Skills"
 cp "$SCRIPT_DIR/skills/target-code-automation/SKILL.md" \
    "$OC_CONFIG/skills/target-code-automation/SKILL.md"
+log "target-code-automation skill deployed ✓"
 
-# ── 4. Brain instruction files ───────────────────────────────
-log "Deploying brain instructions..."
-cp "$SCRIPT_DIR/brain/"* "$BRAIN_DIR/"
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 7 — BRAIN INSTRUCTIONS
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 7 — Brain instruction files"
+cp "$SCRIPT_DIR/brain/AGENTS.md"       "$BRAIN_DIR/AGENTS.md"
+cp "$SCRIPT_DIR/brain/OC.md"           "$BRAIN_DIR/OC.md"
+cp "$SCRIPT_DIR/brain/CLAUDE.md"       "$BRAIN_DIR/CLAUDE.md"
+cp "$SCRIPT_DIR/brain/CLAUDE1.md"      "$BRAIN_DIR/CLAUDE1.md"
+cp "$SCRIPT_DIR/brain/MASTER_PROMPT.md" "$BRAIN_DIR/MASTER_PROMPT.md"
+log "5 brain files deployed to $BRAIN_DIR ✓"
 
-# ── 5. Main config — inject API key if provided ──────────────
-CONFIG_SRC="$SCRIPT_DIR/config/opencode.jsonc"
-CONFIG_DST="$OC_CONFIG/opencode.jsonc"
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 8 — SCRIPTS (banner, healer, hunt engine)
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 8 — Scripts (banner, healer, hunt engine)"
 
-if [[ -n "$API_KEY" ]]; then
-  log "Injecting OmniRoute API key..."
-  sed "s/YOUR_OMNIROUTE_API_KEY/${API_KEY}/" "$CONFIG_SRC" > "$CONFIG_DST"
-elif [[ -f "$CONFIG_DST" ]]; then
-  warn "Config already exists at $CONFIG_DST — backing up and replacing..."
-  cp "$CONFIG_DST" "${CONFIG_DST}.bak.$(date +%s)"
-  cp "$CONFIG_SRC" "$CONFIG_DST"
+cp "$SCRIPT_DIR/scripts/roxx-banner"    "$SCRIPTS_DIR/roxx-banner"
+cp "$SCRIPT_DIR/scripts/roxx-healer.sh" "$SCRIPTS_DIR/roxx-healer.sh"
+cp "$SCRIPT_DIR/scripts/hunt.sh"        "$SCRIPTS_DIR/hunt.sh"
+chmod +x "$SCRIPTS_DIR/roxx-banner" "$SCRIPTS_DIR/roxx-healer.sh" "$SCRIPTS_DIR/hunt.sh"
+
+# Install banner system-wide so opencode wrapper finds it
+if [[ $IS_ROOT -eq 1 ]] || { [[ -w /usr/local/bin ]] 2>/dev/null; }; then
+  cp "$SCRIPTS_DIR/roxx-banner" /usr/local/bin/roxx-banner
+  chmod +x /usr/local/bin/roxx-banner
+  log "roxx-banner → /usr/local/bin/roxx-banner ✓"
 else
-  cp "$CONFIG_SRC" "$CONFIG_DST"
+  cp "$SCRIPTS_DIR/roxx-banner" "$HOME/.local/bin/roxx-banner"
+  chmod +x "$HOME/.local/bin/roxx-banner"
+  log "roxx-banner → $HOME/.local/bin/roxx-banner ✓"
 fi
 
-# ── 6. Install plugin dependencies ──────────────────────────
-log "Installing plugin dependencies..."
-cd "$OC_CONFIG" && npm install --silent 2>/dev/null || warn "npm install failed — run manually in ~/.config/opencode"
+log "hunt.sh (25-phase engine) ✓"
+log "roxx-healer.sh (mega auto-healer) ✓"
 
-# ── 7. Set API key interactively if still placeholder ────────
-if grep -q "YOUR_OMNIROUTE_API_KEY" "$CONFIG_DST" 2>/dev/null; then
-  echo ""
-  warn "OmniRoute API key not set!"
-  read -rp "  Paste your OmniRoute API key (or press Enter to skip): " USER_KEY
-  if [[ -n "$USER_KEY" ]]; then
-    sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/" "$CONFIG_DST"
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 9 — OPENCODE INTERCEPTOR WRAPPER
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 9 — OpenCode interceptor wrapper"
+
+# Find the real opencode binary (not a wrapper)
+REAL_OC=""
+for _c in \
+  "$HOME/.opencode/bin/opencode" \
+  "/root/.opencode/bin/opencode" \
+  "$(which opencode 2>/dev/null || true)"; do
+  [[ -f "$_c" && -x "$_c" ]] || continue
+  head -1 "$_c" 2>/dev/null | grep -qiE "roxx|interceptor" && continue
+  REAL_OC="$_c" && break
+done
+
+if [[ -n "$REAL_OC" ]]; then
+  WRAPPER_DST="$BIN_DIR/opencode"
+  # Backup existing wrapper if it exists
+  [[ -f "$WRAPPER_DST" ]] && cp "$WRAPPER_DST" "${WRAPPER_DST}.bak.$(date +%s)" 2>/dev/null || true
+  cp "$SCRIPT_DIR/scripts/opencode-wrapper.sh" "$WRAPPER_DST"
+  chmod +x "$WRAPPER_DST"
+  log "Interceptor wrapper → $WRAPPER_DST ✓"
+  log "Real binary → $REAL_OC"
+else
+  warn "Real opencode binary not found — wrapper skipped (banner won't autoload)"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 10 — PLUGIN DEPENDENCIES
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 10 — Plugin dependencies"
+cd "$OC_CONFIG"
+npm install --silent 2>/dev/null && log "@opencode-ai/plugin installed ✓" || \
+  warn "npm install failed — run manually: cd ~/.config/opencode && npm install"
+cd - &>/dev/null
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 11 — SHELL ALIASES
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 11 — Shell aliases"
+
+ALIASES_BLOCK="
+# ── ROXX'S SLAVE — aliases (auto-added by installer) ──────────────────
+alias hunt='bash \$HOME/.roxx-slave/scripts/hunt.sh'
+alias roxx-heal='bash \$HOME/.roxx-slave/scripts/roxx-healer.sh'
+alias roxx-banner='bash \$HOME/.roxx-slave/scripts/roxx-banner'
+export PATH=\"\$PATH:\$HOME/.local/bin:\$HOME/go/bin:/usr/local/go/bin:/root/go/bin\"
+export OPENCODE_THEME=roxx
+# ──────────────────────────────────────────────────────────────────────"
+
+for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
+  [[ -f "$RC" ]] || continue
+  if ! grep -q "ROXX'S SLAVE — aliases" "$RC" 2>/dev/null; then
+    echo "$ALIASES_BLOCK" >> "$RC"
+    log "Aliases added to $RC ✓"
+  else
+    log "$RC already has aliases ✓"
+  fi
+done
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 12 — API KEY (interactive prompt if not set)
+# ═══════════════════════════════════════════════════════════════════════════
+if grep -q "YOUR_OMNIROUTE_API_KEY" "$OC_CONFIG/opencode.jsonc" 2>/dev/null; then
+  step "STEP 12 — OmniRoute API Key"
+  printf "\n  ${BY}Your OmniRoute API key is needed for the ROXX model provider.${NC}\n"
+  printf "  Get it from your OmniRoute dashboard.\n\n"
+  read -rp "  Paste API key (or press Enter to skip + edit manually later): " USER_KEY
+  if [[ -n "${USER_KEY:-}" ]]; then
+    sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/" "$OC_CONFIG/opencode.jsonc"
     log "API key injected ✓"
   else
-    warn "Edit manually: nano ~/.config/opencode/opencode.jsonc"
+    warn "Skipped — edit manually: nano ~/.config/opencode/opencode.jsonc"
   fi
 fi
 
-# ── 8. Done ──────────────────────────────────────────────────
-echo ""
-echo -e "${BOLD}${RED}╔══════════════════════════════════════════╗${RESET}"
-echo -e "${BOLD}${RED}║  ROXX'S SLAVE is ARMED and READY  ☠     ║${RESET}"
-echo -e "${BOLD}${RED}╚══════════════════════════════════════════╝${RESET}"
-echo ""
-log "Config:    $CONFIG_DST"
-log "Brain:     $BRAIN_DIR"
-log "Theme:     $OC_CONFIG/themes/roxx.json"
-log "Skills:    $OC_CONFIG/skills/"
-echo ""
-log "Launch with:  ${BOLD}opencode${RESET}"
-echo ""
+# ═══════════════════════════════════════════════════════════════════════════
+# DONE
+# ═══════════════════════════════════════════════════════════════════════════
+printf "\n"
+printf "${BR}╔══════════════════════════════════════════════════════════╗${NC}\n"
+printf "${BR}║${NC}  ${BD}${W}ROXX'S SLAVE IS ARMED AND READY  ☠                   ${NC}${BR}║${NC}\n"
+printf "${BR}╚══════════════════════════════════════════════════════════╝${NC}\n\n"
+
+log "OpenCode config   → $OC_CONFIG/opencode.jsonc"
+log "Theme             → $OC_CONFIG/themes/roxx.json"
+log "Skills            → $OC_CONFIG/skills/"
+log "Brain             → $BRAIN_DIR/"
+log "Hunt engine       → $SCRIPTS_DIR/hunt.sh"
+log "Healer            → $SCRIPTS_DIR/roxx-healer.sh"
+log "Boot banner       → $SCRIPTS_DIR/roxx-banner"
+log "Findings dir      → $FINDINGS_DIR/"
+
+printf "\n"
+printf "  ${BD}${W}Reload shell:${NC}   source ~/.bashrc\n"
+printf "  ${BD}${W}Launch:${NC}         opencode\n"
+printf "  ${BD}${W}Hunt a target:${NC}  hunt target.com\n"
+printf "  ${BD}${W}Fix broken tools:${NC} roxx-heal\n"
+printf "  ${BD}${W}Test banner:${NC}    roxx-banner\n"
+printf "\n"
+printf "  ${DM}${R}Born in the abyss. Gets deadlier every session. ☠${NC}\n\n"
