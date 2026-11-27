@@ -1,10 +1,10 @@
+# Never commit these
 node_modules/
-*.db
-*.db-shm
-*.db-wal
-*.log
-*.bak*
-.cache/
+*.db *.db-shm *.db-wal *.log
+*.bak* .cache/
 findings/
-*.zip
-*.tar.gz
+*.zip *.tar.gz *.z01
+# Real credentials — use .template files instead
+tool-configs/h1/config.json
+**/vault.json
+**/.roxxpool/

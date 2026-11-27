@@ -389,3 +389,89 @@ if [[ -d "$SCRIPT_DIR/tool-configs" ]]; then
     log "$tool config → $dst_dir/config.yaml ✓"
   done
 fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# BONUS STEP D — CUSTOM TOOLS (roxxproxy, account-pool, h1-targets)
+# ═══════════════════════════════════════════════════════════════════════════
+if [[ -d "$SCRIPT_DIR/tools" ]]; then
+  step "BONUS D — Custom tools"
+  TOOLS_DIR="$HOME/tools"
+  mkdir -p "$TOOLS_DIR/roxxproxy" "$TOOLS_DIR/account-pool"
+
+  # roxxproxy — build from source if Go available
+  if [[ -d "$SCRIPT_DIR/tools/roxxproxy" ]]; then
+    cp "$SCRIPT_DIR/tools/roxxproxy/"* "$TOOLS_DIR/roxxproxy/"
+    chmod +x "$TOOLS_DIR/roxxproxy/start.sh"
+    if command -v go &>/dev/null; then
+      log "Building roxxproxy..."
+      cd "$TOOLS_DIR/roxxproxy" && go build -o roxxproxy . 2>/dev/null && \
+        log "roxxproxy binary built ✓" || warn "roxxproxy build failed — run: cd ~/tools/roxxproxy && go build"
+      cd - &>/dev/null
+    else
+      warn "Go not found — roxxproxy source copied but not built"
+    fi
+  fi
+
+  # account-pool / roxxpool
+  [[ -f "$SCRIPT_DIR/tools/account-pool/roxxpool.py" ]] && \
+    cp "$SCRIPT_DIR/tools/account-pool/roxxpool.py" "$TOOLS_DIR/account-pool/roxxpool.py" && \
+    log "roxxpool.py deployed ✓"
+
+  # h1 fetcher
+  mkdir -p "$TOOLS_DIR"
+  [[ -f "$SCRIPT_DIR/tools/h1/h1_targets.py" ]] && \
+    cp "$SCRIPT_DIR/tools/h1/h1_targets.py" "$TOOLS_DIR/h1_targets.py" && \
+    log "h1_targets.py deployed ✓"
+
+  # h1 config
+  mkdir -p "$HOME/.config/h1"
+  if [[ ! -f "$HOME/.config/h1/config.json" ]]; then
+    cp "$SCRIPT_DIR/tool-configs/h1/config.json.template" "$HOME/.config/h1/config.json"
+    warn "Edit H1 credentials: nano ~/.config/h1/config.json"
+  fi
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# BONUS STEP E — NETWORK / IP ROTATION SCRIPTS
+# ═══════════════════════════════════════════════════════════════════════════
+if [[ -d "$SCRIPT_DIR/network" ]]; then
+  step "BONUS E — Network / Tor IP rotation scripts"
+  cp "$SCRIPT_DIR/network/"*.sh "$HOME/" 2>/dev/null || true
+  chmod +x "$HOME"/ip_rotator.sh "$HOME"/tor_rotator*.sh "$HOME"/tor_rotate_daemon.sh 2>/dev/null || true
+  log "IP rotation scripts → ~/ ✓"
+
+  # Add shell alias
+  for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
+    [[ -f "$RC" ]] || continue
+    grep -q "ip_rotator" "$RC" 2>/dev/null && continue
+    echo "alias rotate-ip='bash \$HOME/ip_rotator.sh'" >> "$RC"
+    echo "alias tor-rotate='bash \$HOME/tor_rotator_v2.sh'" >> "$RC"
+  done
+  log "rotate-ip + tor-rotate aliases added ✓"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# BONUS STEP F — IoT HUNT SCRIPT
+# ═══════════════════════════════════════════════════════════════════════════
+if [[ -f "$SCRIPT_DIR/scripts/iot-hunt.sh" ]]; then
+  cp "$SCRIPT_DIR/scripts/iot-hunt.sh" "$HOME/.roxx-slave/scripts/iot-hunt.sh"
+  chmod +x "$HOME/.roxx-slave/scripts/iot-hunt.sh"
+  for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
+    [[ -f "$RC" ]] || continue
+    grep -q "iot-hunt" "$RC" 2>/dev/null && continue
+    echo "alias iot-hunt='bash \$HOME/.roxx-slave/scripts/iot-hunt.sh'" >> "$RC"
+  done
+  log "iot-hunt deployed + alias added ✓"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# BONUS STEP G — EXTENDED TOOL CONFIGS (katana field/form, subfinder providers)
+# ═══════════════════════════════════════════════════════════════════════════
+for extra in "katana/field-config.yaml" "katana/form-config.yaml" "subfinder/provider-config.yaml"; do
+  tool=$(dirname "$extra"); file=$(basename "$extra")
+  src="$SCRIPT_DIR/tool-configs/$extra"
+  [[ -f "$src" ]] || continue
+  mkdir -p "$HOME/.config/$tool"
+  cp "$src" "$HOME/.config/$tool/$file"
+  log "$tool/$file → ~/.config/$tool/ ✓"
+done
