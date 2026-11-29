@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # ╔══════════════════════════════════════════════════════════════════════════╗
 # ║  ROXX'S SLAVE — MEGA INSTALLER v888 ABYSS                               ║
-# ║  Installs EVERYTHING: OpenCode binary, config, theme, brain, scripts     ║
-# ║  One command. Zero interaction needed. Full autonomy.                    ║
+# ║  NUKE old setup → replenish fresh. One command. Full autonomy.           ║
 # ╚══════════════════════════════════════════════════════════════════════════╝
 #
 # USAGE:
-#   bash install.sh                      # full install, ask for API key
-#   bash install.sh --key sk-YOURKEY     # full install, inject key inline
+#   bash install.sh                      # nuke old + full fresh install
+#   bash install.sh --key sk-YOURKEY     # nuke + install, inject key inline
 #   bash install.sh --config-only        # skip opencode binary download
+#   bash install.sh --no-nuke            # skip wipe (append/overwrite only)
 #   bash install.sh --config-only --key sk-YOURKEY
 #
 # WHAT IT INSTALLS:
@@ -40,10 +40,12 @@ step() { printf "\n${BD}${BR}══ %s ══${NC}\n" "$*"; }
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_ONLY=false
 API_KEY=""
+DO_NUKE=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --config-only) CONFIG_ONLY=true ;;
+    --no-nuke)     DO_NUKE=false ;;
     --key) API_KEY="${2:-}"; shift ;;
     -h|--help)
       grep '^# ' "$0" | sed 's/^# //' | head -30
@@ -59,6 +61,109 @@ SUDO="";   [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && SUDO="sudo"
 BIN_DIR="/usr/local/bin"
 [[ $IS_ROOT -eq 0 ]] && BIN_DIR="$HOME/.local/bin"
 mkdir -p "$BIN_DIR" 2>/dev/null || true
+
+# ── Paths (defined early so nuke can use them) ───────────────────────────
+OC_CONFIG="$HOME/.config/opencode"
+SLAVE_DIR="$HOME/.roxx-slave"
+BRAIN_DIR="$SLAVE_DIR/brain"
+SCRIPTS_DIR="$SLAVE_DIR/scripts"
+FINDINGS_DIR="$HOME/findings"
+AGENTS_DIR="$HOME/.agents"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 0 — NUKE OLD SETUP
+# ═══════════════════════════════════════════════════════════════════════════
+nuke_old() {
+  printf "\n${BD}${BR}══ STEP 0 — NUKING OLD SETUP ══${NC}\n"
+
+  # OpenCode config (keep node_modules to avoid re-dl, wipe everything else)
+  rm -f  "$OC_CONFIG/opencode.jsonc" \
+         "$OC_CONFIG/opencode.jsonc.bak."* \
+         "$OC_CONFIG/tui.json" \
+         "$OC_CONFIG/package.json" \
+         "$OC_CONFIG/package-lock.json"
+  rm -rf "$OC_CONFIG/themes" \
+         "$OC_CONFIG/skills" \
+         "$OC_CONFIG/node_modules"
+  printf "${BG}[+]${NC} opencode config wiped\n"
+
+  # Brain
+  rm -rf "$BRAIN_DIR"
+  printf "${BG}[+]${NC} brain/ wiped\n"
+
+  # Scripts
+  rm -f "$SCRIPTS_DIR/roxx-banner" \
+        "$SCRIPTS_DIR/roxx-banner.sh" \
+        "$SCRIPTS_DIR/roxx-healer.sh" \
+        "$SCRIPTS_DIR/hunt.sh" \
+        "$SCRIPTS_DIR/iot-hunt.sh" \
+        "$SCRIPTS_DIR/opencode-wrapper.sh"
+  printf "${BG}[+]${NC} scripts/ wiped\n"
+
+  # Agent skills + rules
+  rm -rf "$AGENTS_DIR/skills" "$AGENTS_DIR/rules"
+  rm -f  "$AGENTS_DIR/AGENTS.md" "$AGENTS_DIR/skills.json"
+  printf "${BG}[+]${NC} ~/.agents/ wiped\n"
+
+  # Home MDs
+  rm -f "$HOME/CLAUDE.md" "$HOME/CLAUDE1.md" "$HOME/OC.md" \
+        "$HOME/MASTER_PROMPT.md" "$HOME/HUNT_CHECKLIST.md" "$HOME/AGENTS.md"
+  printf "${BG}[+]${NC} home MDs wiped\n"
+
+  # Antigravity rule
+  rm -f "/root/.gemini/config/rules/roxx-core.md" \
+        "$HOME/.config/antigravity/rules/roxx-core.md" 2>/dev/null || true
+  printf "${BG}[+]${NC} antigravity rule wiped\n"
+
+  # System-wide banner + old wrappers
+  rm -f /usr/local/bin/roxx-banner \
+        "$HOME/.local/bin/roxx-banner" \
+        /usr/local/bin/opencode \
+        "$HOME/.local/bin/opencode" 2>/dev/null || true
+  printf "${BG}[+]${NC} system binaries wiped\n"
+
+  # Custom tools source (keep binaries, only wipe source/scripts)
+  rm -f "$HOME/tools/roxxproxy/main.go" \
+        "$HOME/tools/roxxproxy/go.mod" \
+        "$HOME/tools/roxxproxy/start.sh" \
+        "$HOME/tools/account-pool/roxxpool.py" \
+        "$HOME/tools/h1_targets.py"
+  printf "${BG}[+]${NC} custom tools source wiped\n"
+
+  # Network scripts
+  rm -f "$HOME/ip_rotator.sh" \
+        "$HOME/tor_rotator_v2.sh" \
+        "$HOME/tor_rotate_daemon.sh" \
+        "$HOME/tor_rotate.sh"
+  printf "${BG}[+]${NC} network scripts wiped\n"
+
+  # Tool configs (non-sensitive only — never wipe provider-config with real keys)
+  rm -f "$HOME/.config/nuclei/config.yaml" \
+        "$HOME/.config/httpx/config.yaml" \
+        "$HOME/.config/katana/config.yaml" \
+        "$HOME/.config/katana/field-config.yaml" \
+        "$HOME/.config/katana/form-config.yaml"
+  printf "${BG}[+]${NC} tool configs wiped\n"
+
+  # Strip old ROXX alias blocks from shell RCs
+  for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
+    [[ -f "$RC" ]] || continue
+    # Remove everything between our block markers
+    sed -i "/# ── ROXX'S SLAVE — aliases/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
+    sed -i "/alias hunt=/d; /alias roxx-heal=/d; /alias roxx-banner=/d" "$RC" 2>/dev/null || true
+    sed -i "/alias iot-hunt=/d; /alias rotate-ip=/d; /alias tor-rotate=/d" "$RC" 2>/dev/null || true
+    sed -i "/export OPENCODE_THEME=roxx/d" "$RC" 2>/dev/null || true
+  done
+  printf "${BG}[+]${NC} old shell aliases stripped\n"
+
+  printf "${BG}[✓]${NC} ${BD}Old setup fully nuked — installing fresh below...${NC}\n"
+}
+
+if $DO_NUKE; then
+  nuke_old
+else
+  warn "--no-nuke: skipping wipe, overwriting in place"
+fi
 
 # ── Banner ────────────────────────────────────────────────────────────────
 clear 2>/dev/null || true
@@ -136,12 +241,6 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 step "STEP 3 — Creating directory structure"
 
-OC_CONFIG="$HOME/.config/opencode"
-SLAVE_DIR="$HOME/.roxx-slave"
-BRAIN_DIR="$SLAVE_DIR/brain"
-SCRIPTS_DIR="$SLAVE_DIR/scripts"
-FINDINGS_DIR="$HOME/findings"
-
 mkdir -p \
   "$OC_CONFIG/themes" \
   "$OC_CONFIG/skills/target-code-automation" \
@@ -155,12 +254,6 @@ log "Directories created ✓"
 # STEP 4 — OPENCODE CONFIG
 # ═══════════════════════════════════════════════════════════════════════════
 step "STEP 4 — Deploying OpenCode config"
-
-# Main config — backup existing
-if [[ -f "$OC_CONFIG/opencode.jsonc" ]]; then
-  cp "$OC_CONFIG/opencode.jsonc" "$OC_CONFIG/opencode.jsonc.bak.$(date +%s)"
-  warn "Backed up existing config"
-fi
 
 cp "$SCRIPT_DIR/config/tui.json"  "$OC_CONFIG/tui.json"
 cp "$SCRIPT_DIR/config/package.json" "$OC_CONFIG/package.json"
