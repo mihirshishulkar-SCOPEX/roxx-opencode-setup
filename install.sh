@@ -107,8 +107,15 @@ COMMIT_FILE="$SLAVE_DIR/.commit"
 # RELEASE AUTO-UPDATER (lives inside install.sh itself)
 # ═══════════════════════════════════════════════════════════════════════════
 _github_latest_release() {
-  curl -sf --max-time 6 "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" 2>/dev/null | \
-    sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1 || true
+  local tag=""
+  # Prefer redirect check (no GitHub API 60/hr rate limit)
+  tag=$(curl -sI --max-time 6 "https://github.com/${GITHUB_REPO}/releases/latest" 2>/dev/null | \
+    grep -i '^location:' | sed -E 's|.*/tag/([^[:space:]\r]+).*|\1|' | head -1 || true)
+  if [[ -z "$tag" ]]; then
+    tag=$(curl -sf --max-time 6 "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" 2>/dev/null | \
+      sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1 || true)
+  fi
+  echo "$tag"
 }
 
 _github_main_sha() {
