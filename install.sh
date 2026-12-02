@@ -5,13 +5,16 @@
 # ╚══════════════════════════════════════════════════════════════════════════╝
 #
 # USAGE:
-#   bash install.sh                      # nuke old + full fresh install (incl. OmniRoute)
+#   bash install.sh                      # nuke old + full fresh install (incl. OmniRoute + autoupdate)
 #   bash install.sh --key sk-YOURKEY     # nuke + install, inject key inline
 #   bash install.sh --config-only        # skip opencode binary download
 #   bash install.sh --no-nuke            # skip wipe (append/overwrite only)
 #   bash install.sh --no-omniroute       # skip OmniRoute gateway install
 #   bash install.sh --omni-mode local    # force local OmniRoute server (auto|local|bridge)
-#   bash install.sh --config-only --key sk-YOURKEY
+#   bash install.sh --autoupdate         # check GitHub for new release & update if newer
+#   bash install.sh --check-update       # check if a newer GitHub release/commit exists
+#   bash install.sh --no-autoupdate      # skip installing cron/systemd release autoupdater
+#   bash install.sh --non-interactive    # never prompt for input
 #
 # WHAT IT INSTALLS:
 #   ├── opencode binary (v1.19+)         → /usr/local/bin/opencode (or ~/.local/bin)
@@ -20,6 +23,7 @@
 #   ├── target-code-automation skill     → ~/.config/opencode/skills/
 #   ├── plugin deps (@opencode-ai/plugin)→ ~/.config/opencode/node_modules/
 #   ├── omniroute gateway + bridge/pm2   → ~/.omniroute/ + omniroute-bridge + roxx-start
+#   ├── release autoupdater              → ~/.roxx-slave/repo/install.sh --autoupdate (cron + systemd + roxx-update)
 #   ├── brain instructions (5 files)     → ~/.roxx-slave/brain/
 #   ├── roxx-banner (boot animation)     → ~/.roxx-slave/scripts/roxx-banner
 #   ├── roxx-healer (auto-fix broken tools) → ~/.roxx-slave/scripts/roxx-healer.sh
@@ -41,23 +45,40 @@ die()  { printf "${BR}[✗]${NC} %s\n" "$*"; exit 1; }
 step() { printf "\n${BD}${BR}══ %s ══${NC}\n" "$*"; }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GITHUB_REPO="mihirshishulkar-SCOPEX/roxx-opencode-setup"
+GITHUB_URL="https://github.com/${GITHUB_REPO}.git"
+
+ORIG_ARGS=("$@")
 CONFIG_ONLY=false
 API_KEY=""
 DO_NUKE=true
 INSTALL_OMNIROUTE=true
+INSTALL_AUTOUPDATE=true
+NON_INTERACTIVE=false
+[[ "${ROXX_NONINTERACTIVE:-0}" == "1" ]] && NON_INTERACTIVE=true
+MODE_AUTOUPDATE=false
+MODE_CHECK_UPDATE=false
+ALREADY_UPDATED=false
+NO_SELF_UPDATE=false
 OMNI_MODE="auto"
 OMNI_PORT="20128"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --config-only)  CONFIG_ONLY=true ;;
-    --no-nuke)      DO_NUKE=false ;;
-    --no-omniroute) INSTALL_OMNIROUTE=false ;;
-    --omni-mode)    OMNI_MODE="${2:-auto}"; shift ;;
-    --omni-port)    OMNI_PORT="${2:-20128}"; shift ;;
-    --key)          API_KEY="${2:-}"; shift ;;
+    --config-only)     CONFIG_ONLY=true ;;
+    --no-nuke)         DO_NUKE=false ;;
+    --no-omniroute)    INSTALL_OMNIROUTE=false ;;
+    --no-autoupdate)   INSTALL_AUTOUPDATE=false ;;
+    --no-self-update)  NO_SELF_UPDATE=true ;;
+    --already-updated) ALREADY_UPDATED=true ;;
+    --non-interactive) NON_INTERACTIVE=true ;;
+    --autoupdate)      MODE_AUTOUPDATE=true; NON_INTERACTIVE=true ;;
+    --check-update)    MODE_CHECK_UPDATE=true ;;
+    --omni-mode)       OMNI_MODE="${2:-auto}"; shift ;;
+    --omni-port)       OMNI_PORT="${2:-20128}"; shift ;;
+    --key)             API_KEY="${2:-}"; shift ;;
     -h|--help)
-      grep '^# ' "$0" | sed 's/^# //' | head -32
+      grep '^# ' "$0" | sed 's/^# //' | head -36
       exit 0 ;;
     *) warn "Unknown arg: $1" ;;
   esac
@@ -68,16 +89,145 @@ done
 IS_ROOT=0; [[ "$(id -u)" == "0" ]] && IS_ROOT=1
 SUDO="";   [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && SUDO="sudo"
 BIN_DIR="/usr/local/bin"
-[[ $IS_ROOT -eq 0 ]] && BIN_DIR="$HOME/.local/bin"
+[[ $IS_ROOT -eq 0 ]] && [[ ! -w /usr/local/bin ]] && BIN_DIR="$HOME/.local/bin"
 mkdir -p "$BIN_DIR" 2>/dev/null || true
 
-# ── Paths (defined early so nuke can use them) ───────────────────────────
+# ── Paths (defined early so nuke & autoupdate can use them) ───────────────
 OC_CONFIG="$HOME/.config/opencode"
 SLAVE_DIR="$HOME/.roxx-slave"
 BRAIN_DIR="$SLAVE_DIR/brain"
 SCRIPTS_DIR="$SLAVE_DIR/scripts"
 FINDINGS_DIR="$HOME/findings"
 AGENTS_DIR="$HOME/.agents"
+REPO_DIR="$SLAVE_DIR/repo"
+RELEASE_FILE="$SLAVE_DIR/.release"
+COMMIT_FILE="$SLAVE_DIR/.commit"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# RELEASE AUTO-UPDATER (lives inside install.sh itself)
+# ═══════════════════════════════════════════════════════════════════════════
+_github_latest_release() {
+  curl -sf --max-time 6 "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" 2>/dev/null | \
+    sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -1 || true
+}
+
+_github_main_sha() {
+  local sha=""
+  if command -v git &>/dev/null; then
+    sha=$(git ls-remote "$GITHUB_URL" refs/heads/main 2>/dev/null | awk '{print $1}' | head -1 || true)
+  fi
+  if [[ -z "$sha" ]]; then
+    sha=$(curl -sf --max-time 6 "https://api.github.com/repos/${GITHUB_REPO}/commits/main" 2>/dev/null | \
+      sed -nE 's/.*"sha"[[:space:]]*:[[:space:]]*"([0-9a-f]{40})".*/\1/p' | head -1 || true)
+  fi
+  echo "$sha"
+}
+
+_sync_repo_from_github() {
+  local tag="${1:-}"
+  mkdir -p "$SLAVE_DIR"
+  if command -v git &>/dev/null; then
+    if [[ -d "$REPO_DIR/.git" ]]; then
+      git -C "$REPO_DIR" fetch --tags origin main --quiet 2>/dev/null || return 1
+      if [[ -n "$tag" ]]; then
+        git -C "$REPO_DIR" checkout -f "$tag" --quiet 2>/dev/null || \
+          git -C "$REPO_DIR" reset --hard origin/main --quiet 2>/dev/null || return 1
+      else
+        git -C "$REPO_DIR" reset --hard origin/main --quiet 2>/dev/null || return 1
+      fi
+    else
+      rm -rf "$REPO_DIR"
+      if [[ -n "$tag" ]]; then
+        git clone --depth 1 --branch "$tag" "$GITHUB_URL" "$REPO_DIR" --quiet 2>/dev/null || \
+          git clone --depth 1 "$GITHUB_URL" "$REPO_DIR" --quiet 2>/dev/null || return 1
+      else
+        git clone --depth 1 "$GITHUB_URL" "$REPO_DIR" --quiet 2>/dev/null || return 1
+      fi
+    fi
+  else
+    # Fallback without git: tarball download
+    local url="https://github.com/${GITHUB_REPO}/archive/refs/heads/main.tar.gz"
+    [[ -n "$tag" ]] && url="https://github.com/${GITHUB_REPO}/archive/refs/tags/${tag}.tar.gz"
+    local tmp_tgz
+    tmp_tgz=$(mktemp -t roxx-upd-XXXXXX.tar.gz)
+    curl -fsSL --max-time 30 "$url" -o "$tmp_tgz" || { rm -f "$tmp_tgz"; return 1; }
+    rm -rf "$REPO_DIR" && mkdir -p "$REPO_DIR"
+    tar -xzf "$tmp_tgz" --strip-components=1 -C "$REPO_DIR" || { rm -f "$tmp_tgz"; return 1; }
+    rm -f "$tmp_tgz"
+  fi
+  chmod +x "$REPO_DIR/install.sh" 2>/dev/null || true
+}
+
+_run_autoupdate_check() {
+  local local_rel local_sha remote_rel remote_sha
+  local_rel=$(cat "$RELEASE_FILE" 2>/dev/null || echo "")
+  local_sha=$(cat "$COMMIT_FILE" 2>/dev/null || echo "")
+  remote_rel=$(_github_latest_release)
+  remote_sha=$(_github_main_sha)
+
+  if $MODE_CHECK_UPDATE; then
+    echo "Installed release : ${local_rel:-none} (commit: ${local_sha:0:7})"
+    echo "GitHub latest rel : ${remote_rel:-none} (main: ${remote_sha:0:7})"
+    if [[ -n "$remote_rel" && "$remote_rel" != "$local_rel" ]] || \
+       [[ -n "$remote_sha" && "$remote_sha" != "$local_sha" ]]; then
+      echo "UPDATE AVAILABLE"
+      exit 0
+    else
+      echo "UP TO DATE"
+      exit 0
+    fi
+  fi
+
+  local needs_update=false
+  if [[ -n "$remote_rel" && "$remote_rel" != "$local_rel" ]]; then
+    needs_update=true
+    log "[autoupdate] New GitHub release detected: ${local_rel:-none} → ${remote_rel}"
+  elif [[ -n "$remote_sha" && "$remote_sha" != "$local_sha" ]]; then
+    needs_update=true
+    log "[autoupdate] New commit on main detected: ${local_sha:0:7} → ${remote_sha:0:7}"
+  fi
+
+  if ! $needs_update; then
+    echo "[$(date '+%F %T')] Up to date (release=${local_rel:-none} sha=${local_sha:0:7})"
+    exit 0
+  fi
+
+  log "[autoupdate] Syncing latest release from GitHub..."
+  if _sync_repo_from_github "$remote_rel"; then
+    log "[autoupdate] Applying update via $REPO_DIR/install.sh..."
+    exec bash "$REPO_DIR/install.sh" --config-only --non-interactive --already-updated
+  else
+    die "[autoupdate] Failed to fetch update from GitHub"
+  fi
+}
+
+if $MODE_CHECK_UPDATE || $MODE_AUTOUPDATE; then
+  _run_autoupdate_check
+fi
+
+# Self-update when user manually runs `bash install.sh` if a newer GitHub release exists
+if ! $ALREADY_UPDATED && ! $NO_SELF_UPDATE && command -v curl &>/dev/null; then
+  _r_rel=$(_github_latest_release)
+  _l_rel=$(cat "$RELEASE_FILE" 2>/dev/null || echo "")
+  if [[ -n "$_r_rel" && -n "$_l_rel" && "$_r_rel" != "$_l_rel" ]]; then
+    warn "New GitHub release available (${_l_rel} → ${_r_rel}) — self-updating installer..."
+    if _sync_repo_from_github "$_r_rel"; then
+      exec bash "$REPO_DIR/install.sh" --already-updated "${ORIG_ARGS[@]}"
+    fi
+  fi
+fi
+
+# Preserve existing non-placeholder OmniRoute API key before nuke_old() wipes opencode.jsonc
+if [[ -z "$API_KEY" && -f "$OC_CONFIG/opencode.jsonc" ]]; then
+  _existing_key=$(grep -oE '"apiKey"[[:space:]]*:[[:space:]]*"[^"]+"' "$OC_CONFIG/opencode.jsonc" 2>/dev/null | head -1 | sed -E 's/.*"([^"]+)"$/\1/' || true)
+  if [[ -n "$_existing_key" && "$_existing_key" != "YOUR_OMNIROUTE_API_KEY" ]]; then
+    API_KEY="$_existing_key"
+    log "Preserved existing OmniRoute API key across replenish ✓"
+  fi
+fi
+if [[ -z "$API_KEY" && -n "${OMNIROUTE_API_KEY:-}" && "${OMNIROUTE_API_KEY}" != "YOUR_OMNIROUTE_API_KEY" ]]; then
+  API_KEY="$OMNIROUTE_API_KEY"
+fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 0 — NUKE OLD SETUP
@@ -169,7 +319,7 @@ nuke_old() {
     sed -i "/# ── ROXX'S SLAVE — aliases/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
     sed -i "/# ── ROXX OMNIROUTE GATEWAY/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
     sed -i "/alias hunt=/d; /alias roxx-heal=/d; /alias roxx-banner=/d" "$RC" 2>/dev/null || true
-    sed -i "/alias iot-hunt=/d; /alias rotate-ip=/d; /alias tor-rotate=/d; /alias oc=/d" "$RC" 2>/dev/null || true
+    sed -i "/alias iot-hunt=/d; /alias rotate-ip=/d; /alias tor-rotate=/d; /alias oc=/d; /alias roxx-update=/d" "$RC" 2>/dev/null || true
     sed -i "/export OPENCODE_THEME=roxx/d" "$RC" 2>/dev/null || true
   done
   printf "${BG}[+]${NC} old shell aliases + gateway env stripped\n"
@@ -384,6 +534,7 @@ ALIASES_BLOCK="
 alias hunt='bash \$HOME/.roxx-slave/scripts/hunt.sh'
 alias roxx-heal='bash \$HOME/.roxx-slave/scripts/roxx-healer.sh'
 alias roxx-banner='bash \$HOME/.roxx-slave/scripts/roxx-banner'
+alias roxx-update='bash \$HOME/.roxx-slave/repo/install.sh --autoupdate'
 export PATH=\"\$PATH:\$HOME/.local/bin:\$HOME/go/bin:/usr/local/go/bin:/root/go/bin\"
 export OPENCODE_THEME=roxx
 # ──────────────────────────────────────────────────────────────────────"
@@ -402,16 +553,20 @@ done
 # STEP 12 — API KEY (interactive prompt if not set)
 # ═══════════════════════════════════════════════════════════════════════════
 if grep -q "YOUR_OMNIROUTE_API_KEY" "$OC_CONFIG/opencode.jsonc" 2>/dev/null; then
-  step "STEP 12 — OmniRoute API Key"
-  printf "\n  ${BY}Your OmniRoute API key is needed for the ROXX model provider.${NC}\n"
-  printf "  Get it from your OmniRoute dashboard.\n\n"
-  read -rp "  Paste API key (or press Enter to skip + edit manually later): " USER_KEY
-  if [[ -n "${USER_KEY:-}" ]]; then
-    API_KEY="$USER_KEY"
-    sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/" "$OC_CONFIG/opencode.jsonc"
-    log "API key injected ✓"
+  if $NON_INTERACTIVE; then
+    warn "Non-interactive mode: OmniRoute API key left as placeholder — edit ~/.config/opencode/opencode.jsonc"
   else
-    warn "Skipped — edit manually: nano ~/.config/opencode/opencode.jsonc"
+    step "STEP 12 — OmniRoute API Key"
+    printf "\n  ${BY}Your OmniRoute API key is needed for the ROXX model provider.${NC}\n"
+    printf "  Get it from your OmniRoute dashboard.\n\n"
+    read -rp "  Paste API key (or press Enter to skip + edit manually later): " USER_KEY
+    if [[ -n "${USER_KEY:-}" ]]; then
+      API_KEY="$USER_KEY"
+      sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/" "$OC_CONFIG/opencode.jsonc"
+      log "API key injected ✓"
+    else
+      warn "Skipped — edit manually: nano ~/.config/opencode/opencode.jsonc"
+    fi
   fi
 fi
 
@@ -575,6 +730,80 @@ else
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
+# BONUS STEP I — AUTO-UPDATE ON EVERY NEW GITHUB RELEASE
+# ═══════════════════════════════════════════════════════════════════════════
+step "BONUS I — GitHub Release Auto-Updater (via install.sh)"
+
+# Mirror repo locally at ~/.roxx-slave/repo so cron/systemd/roxx-update always works
+if [[ "$SCRIPT_DIR" != "$REPO_DIR" ]]; then
+  rm -rf "$REPO_DIR"
+  mkdir -p "$REPO_DIR"
+  cp -a "$SCRIPT_DIR/." "$REPO_DIR/"
+  chmod +x "$REPO_DIR/install.sh"
+fi
+
+# Stamp installed GitHub release + commit SHA
+_cur_rel=$(_github_latest_release)
+_cur_sha=""
+[[ -d "$REPO_DIR/.git" ]] && _cur_sha=$(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null || true)
+[[ -z "$_cur_sha" ]] && _cur_sha=$(_github_main_sha)
+[[ -n "$_cur_rel" ]] && echo "$_cur_rel" > "$RELEASE_FILE" || true
+[[ -n "$_cur_sha" ]] && echo "$_cur_sha" > "$COMMIT_FILE" || true
+log "Pinned version: release=${_cur_rel:-main} sha=${_cur_sha:0:7} ✓"
+
+# Install `roxx-update` CLI command pointing straight at install.sh --autoupdate
+cat > "$BIN_DIR/roxx-update" << EOF
+#!/usr/bin/env bash
+exec bash "$REPO_DIR/install.sh" --autoupdate "\$@"
+EOF
+chmod +x "$BIN_DIR/roxx-update"
+log "CLI command → $BIN_DIR/roxx-update ✓"
+
+if $INSTALL_AUTOUPDATE; then
+  # 1. Cron job (runs every 6 hours, checks GitHub Releases + main commit)
+  if command -v crontab &>/dev/null; then
+    CRON_CMD="0 */6 * * * ROXX_NONINTERACTIVE=1 bash \"$REPO_DIR/install.sh\" --autoupdate >> \"$SLAVE_DIR/autoupdate.log\" 2>&1"
+    ( (crontab -l 2>/dev/null || true) | grep -v "roxx-opencode-setup\|roxx-slave/repo/install.sh"; echo "$CRON_CMD" ) | crontab - 2>/dev/null && \
+      log "Cron auto-updater installed (every 6h) ✓" || warn "Could not write crontab"
+  fi
+
+  # 2. Systemd timer if systemd is active (fires 2m after boot + every 6h)
+  if command -v systemctl &>/dev/null && pidof systemd >/dev/null 2>&1 && [[ $IS_ROOT -eq 1 || -n "$SUDO" ]]; then
+    $SUDO tee /etc/systemd/system/roxx-autoupdate.service >/dev/null << EOF
+[Unit]
+Description=ROXX OpenCode + OmniRoute Auto-Updater on New GitHub Release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=ROXX_NONINTERACTIVE=1
+Environment=HOME=$HOME
+ExecStart=/usr/bin/env bash $REPO_DIR/install.sh --autoupdate
+StandardOutput=append:$SLAVE_DIR/autoupdate.log
+StandardError=append:$SLAVE_DIR/autoupdate.log
+EOF
+    $SUDO tee /etc/systemd/system/roxx-autoupdate.timer >/dev/null << EOF
+[Unit]
+Description=Check GitHub for new ROXX OpenCode releases every 6h
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=6h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    $SUDO systemctl daemon-reload 2>/dev/null || true
+    $SUDO systemctl enable --now roxx-autoupdate.timer 2>/dev/null && \
+      log "systemd roxx-autoupdate.timer enabled (boot + every 6h) ✓" || true
+  fi
+else
+  warn "Background auto-updater skipped (--no-autoupdate)"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
 # DONE
 # ═══════════════════════════════════════════════════════════════════════════
 printf "\n"
@@ -590,12 +819,14 @@ log "Hunt engine       → $SCRIPTS_DIR/hunt.sh"
 log "Healer            → $SCRIPTS_DIR/roxx-healer.sh"
 log "Boot banner       → $SCRIPTS_DIR/roxx-banner"
 log "OmniRoute dir     → $HOME/.omniroute/ (port :${OMNI_PORT})"
+log "Auto-updater      → $REPO_DIR/install.sh --autoupdate"
 log "Findings dir      → $FINDINGS_DIR/"
 
 printf "\n"
 printf "  ${BD}${W}Reload shell:${NC}   source ~/.bashrc\n"
 printf "  ${BD}${W}Full AI stack:${NC}  roxx-start\n"
 printf "  ${BD}${W}Launch OpenCode:${NC} opencode\n"
+printf "  ${BD}${W}Update now:${NC}     roxx-update\n"
 printf "  ${BD}${W}Hunt a target:${NC}  hunt target.com\n"
 printf "  ${BD}${W}Fix broken tools:${NC} roxx-heal\n"
 printf "  ${BD}${W}Test banner:${NC}    roxx-banner\n"

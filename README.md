@@ -280,6 +280,9 @@ Invoke in any OpenCode session with `/target-code-automation /path/to/target`:
 # Reload shell
 source ~/.bashrc
 
+# Launch full stack (OmniRoute + Claude + OpenCode + Shell in tmux)
+roxx-start
+
 # Launch OpenCode (shows ROXX banner, loads brain, sets theme)
 opencode
 
@@ -295,12 +298,25 @@ roxx-banner
 
 ---
 
-## 🔄 Update
+## 🔄 Auto-Update on Every New GitHub Release
+
+`install.sh` includes a built-in GitHub release & commit auto-updater (no separate updater script needed):
+
+- **Automatic background updates:** Installed as a 6-hour cron job + `systemd` timer (`roxx-autoupdate.timer`, runs on boot + every 6h) executing `bash ~/.roxx-slave/repo/install.sh --autoupdate`.
+- **Self-updating installer:** Running `bash install.sh` checks GitHub `releases/latest` first and re-execs the newest version automatically.
+- **Preserves your secrets:** Keeps your existing `OMNIROUTE_API_KEY`, `~/.omniroute/.env`, `storage.sqlite`, and `~/findings/` untouched across updates.
 
 ```bash
-cd roxx-opencode-setup
-git pull
-bash install.sh --config-only
+# Check if a new release or commit is available
+bash install.sh --check-update
+
+# Update immediately (or use the installed command from anywhere)
+roxx-update
+# same as:
+bash install.sh --autoupdate
+
+# Skip installing the background timer/cron
+bash install.sh --no-autoupdate
 ```
 
 ---
