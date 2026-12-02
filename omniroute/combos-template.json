@@ -3,14 +3,330 @@
     "name": "ROXX",
     "models": [
       {
-        "id": "roxx-model-1-opencode-mimo-v2-5-free",
+        "id": "roxx-1-24a203c4",
+        "kind": "model",
+        "model": "agy/gemini-3-flash",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-2-b20a38d9",
+        "kind": "model",
+        "model": "agy/gemini-3-flash",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-3-6039973e",
+        "kind": "model",
+        "model": "agy/gemini-3-flash",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-4-ab8e79ff",
+        "kind": "model",
+        "model": "agy/gemini-3-flash",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-5-06f95db0",
+        "kind": "model",
+        "model": "agy/gemini-3-flash",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-6-3b430864",
+        "kind": "model",
+        "model": "agy/gemini-3.5-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-7-58fc986b",
+        "kind": "model",
+        "model": "agy/gemini-3.5-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-8-0d5862e2",
+        "kind": "model",
+        "model": "agy/gemini-3.5-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-9-cbdcda68",
+        "kind": "model",
+        "model": "agy/gemini-3.5-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-10-f3e610ee",
+        "kind": "model",
+        "model": "agy/gemini-3.5-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-11-edf89af7",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-12-5a82c287",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-13-0f988657",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-14-61658edc",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-15-1531752f",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "roxx-16-b5da5c62",
+        "kind": "model",
+        "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "providerId": "openrouter",
+        "weight": 0,
+        "label": "WIN"
+      },
+      {
+        "id": "roxx-17-1c29a7e0",
+        "kind": "model",
+        "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free-high",
+        "providerId": "openrouter",
+        "weight": 0,
+        "label": "WIN"
+      },
+      {
+        "id": "roxx-18-e825b963",
+        "kind": "model",
+        "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free-medium",
+        "providerId": "openrouter",
+        "weight": 0,
+        "label": "WIN"
+      },
+      {
+        "id": "roxx-19-6fa1342e",
+        "kind": "model",
+        "model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+        "providerId": "openrouter",
+        "weight": 0,
+        "label": "WIN"
+      },
+      {
+        "id": "roxx-20-21699e8e",
+        "kind": "model",
+        "model": "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "providerId": "openrouter",
+        "weight": 0,
+        "label": "WIN"
+      },
+      {
+        "id": "roxx-21-9b1def63",
+        "kind": "model",
+        "model": "openrouter/google/gemma-4-31b-it:free",
+        "providerId": "openrouter",
+        "weight": 0,
+        "label": "WIN"
+      },
+      {
+        "id": "roxx-22-19311304",
+        "kind": "model",
+        "model": "openrouter/google/gemma-4-26b-a4b-it:free",
+        "providerId": "openrouter",
+        "weight": 0,
+        "label": "WIN"
+      },
+      {
+        "id": "roxx-23-0a80a889",
+        "kind": "model",
+        "model": "openrouter/openrouter/free",
+        "providerId": "openrouter",
+        "weight": 0,
+        "label": "WIN"
+      },
+      {
+        "id": "roxx-24-037accb5",
+        "kind": "model",
+        "model": "openadapter/0G-DeepSeek-v4-Flash",
+        "providerId": "openadapter",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "roxx-25-0a03ff5c",
+        "kind": "model",
+        "model": "openadapter/DeepSeek-V4-Flash",
+        "providerId": "openadapter",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "roxx-26-65b93a1a",
+        "kind": "model",
+        "model": "openadapter/0G-Qwen-VL",
+        "providerId": "openadapter",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "roxx-27-4edefa5c",
+        "kind": "model",
+        "model": "agentrouter/deepseek-v4.1-flash",
+        "providerId": "agentrouter",
+        "weight": 0,
+        "label": "main-2"
+      },
+      {
+        "id": "roxx-28-7ee9519d",
+        "kind": "model",
+        "model": "free-ai/qwen3-coder",
+        "providerId": "free-ai",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "roxx-29-655f4aeb",
+        "kind": "model",
+        "model": "free-ai/qwen-coder",
+        "providerId": "free-ai",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "roxx-30-73e187f5",
+        "kind": "model",
+        "model": "free-ai/qwen3-8b",
+        "providerId": "free-ai",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "roxx-31-b4f54957",
+        "kind": "model",
+        "model": "free-ai/qwen7b",
+        "providerId": "free-ai",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "roxx-32-40d1a878",
+        "kind": "model",
+        "model": "free-ai/mistral",
+        "providerId": "free-ai",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "roxx-33-88933c43",
+        "kind": "model",
+        "model": "free-ai/deepseek-r1",
+        "providerId": "free-ai",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "roxx-34-1d6f592c",
+        "kind": "model",
+        "model": "ddgw/gpt-5.4-mini",
+        "providerId": "ddgw",
+        "weight": 0
+      },
+      {
+        "id": "roxx-35-0dd7e072",
+        "kind": "model",
+        "model": "ddgw/gpt-5.6-luna",
+        "providerId": "ddgw",
+        "weight": 0
+      },
+      {
+        "id": "roxx-36-4010774c",
+        "kind": "model",
+        "model": "ddgw/claude-haiku-4-5",
+        "providerId": "ddgw",
+        "weight": 0
+      },
+      {
+        "id": "roxx-37-36efac6d",
+        "kind": "model",
+        "model": "ddgw/mistral-small-2603",
+        "providerId": "ddgw",
+        "weight": 0
+      },
+      {
+        "id": "roxx-38-d5f1ed19",
+        "kind": "model",
+        "model": "opencode-zen/mimo-v2.6-flash-free",
+        "providerId": "opencode-zen",
+        "weight": 0,
+        "label": "OpenCode Account 1"
+      },
+      {
+        "id": "roxx-39-e8ae40e5",
+        "kind": "model",
+        "model": "opencode-zen/deepseek-v4.1-flash-free",
+        "providerId": "opencode-zen",
+        "weight": 0,
+        "label": "OpenCode Account 1"
+      },
+      {
+        "id": "roxx-40-2859abaf",
+        "kind": "model",
+        "model": "opencode-zen/nemotron-3.5-lightning-free",
+        "providerId": "opencode-zen",
+        "weight": 0,
+        "label": "OpenCode Account 1"
+      },
+      {
+        "id": "roxx-41-30463459",
         "kind": "model",
         "model": "opencode/mimo-v2.5-free",
         "providerId": "opencode",
         "weight": 0
       }
     ],
-    "strategy": "round-robin",
+    "strategy": "priority",
     "config": {
       "maxRetries": 2,
       "retryDelayMs": 1500,
@@ -19,11 +335,16 @@
       "maxMessagesForSummary": 30,
       "trackMetrics": true,
       "reasoningTokenBufferEnabled": true,
-      "compressionMode": "ultra",
+      "compressionMode": "aggressive",
       "zeroLatencyOptimizationsEnabled": false,
       "candidatePool": [
-        "claude",
-        "agy"
+        "agy",
+        "openrouter",
+        "openadapter",
+        "agentrouter",
+        "free-ai",
+        "ddgw",
+        "opencode-zen"
       ],
       "weights": {
         "quota": 0.16,
@@ -38,20 +359,438 @@
         "contextAffinity": 0.08,
         "cacheAffinity": 0,
         "sessionAvailability": 0.05,
-        "resetWindowAffinity": 0
+        "resetWindowAffinity": 0,
+        "connectionDensity": 0.0476,
+        "quality": 0.03,
+        "reliability": 0
       },
       "modePack": "quality-first",
       "explorationRate": 0.05,
       "routerStrategy": "latency",
-      "slaHardConstraints": false
+      "slaHardConstraints": false,
+      "modelSort": {
+        "method": "name"
+      }
     },
     "id": "694a5454-4759-491e-9f9a-fcd68a8fc9ce",
     "isHidden": false,
     "sortOrder": 1,
     "createdAt": "2026-09-01T14:23:22.080Z",
-    "updatedAt": "2026-11-26T06:49:35.273Z",
+    "updatedAt": "2026-12-02T08:49:45.947Z",
     "version": 2,
-    "repairNote": "[db-health:2026-09-12T11:24:23.820Z] 18 missing connection pin(s) cleared."
+    "repairNote": "[db-health:2026-09-12T11:24:23.820Z] 18 missing connection pin(s) cleared.",
+    "routes": {
+      "chat": {
+        "models": [
+          {
+            "id": "roxx-1-24a203c4",
+            "kind": "model",
+            "model": "agy/gemini-3-flash",
+            "providerId": "agy",
+            "connectionId": "9e101801-00b9-404f-b3e6-2ad45e16fcb6",
+            "weight": 0,
+            "label": "mihirshishulkar1@gmail.com"
+          },
+          {
+            "id": "roxx-2-b20a38d9",
+            "kind": "model",
+            "model": "agy/gemini-3-flash",
+            "providerId": "agy",
+            "connectionId": "1ee5822b-1681-4bbf-af53-4bca7cf109b5",
+            "weight": 0,
+            "label": "shishulkarmihir@gmail.com"
+          },
+          {
+            "id": "roxx-3-6039973e",
+            "kind": "model",
+            "model": "agy/gemini-3-flash",
+            "providerId": "agy",
+            "connectionId": "56089309-b187-4e69-9bc9-23f0d3197302",
+            "weight": 0,
+            "label": "projectk473@gmail.com"
+          },
+          {
+            "id": "roxx-4-ab8e79ff",
+            "kind": "model",
+            "model": "agy/gemini-3-flash",
+            "providerId": "agy",
+            "connectionId": "f73903ef-d8bc-40e8-ac04-ec691b9e6d8f",
+            "weight": 0,
+            "label": "scopex.py@gmail.com"
+          },
+          {
+            "id": "roxx-5-06f95db0",
+            "kind": "model",
+            "model": "agy/gemini-3-flash",
+            "providerId": "agy",
+            "connectionId": "ff933a37-8426-4f78-9f09-c107530ec02d",
+            "weight": 0,
+            "label": "shishulkarm@gmail.com"
+          },
+          {
+            "id": "roxx-6-3b430864",
+            "kind": "model",
+            "model": "agy/gemini-3.5-flash-lite",
+            "providerId": "agy",
+            "connectionId": "9e101801-00b9-404f-b3e6-2ad45e16fcb6",
+            "weight": 0,
+            "label": "mihirshishulkar1@gmail.com"
+          },
+          {
+            "id": "roxx-7-58fc986b",
+            "kind": "model",
+            "model": "agy/gemini-3.5-flash-lite",
+            "providerId": "agy",
+            "connectionId": "1ee5822b-1681-4bbf-af53-4bca7cf109b5",
+            "weight": 0,
+            "label": "shishulkarmihir@gmail.com"
+          },
+          {
+            "id": "roxx-8-0d5862e2",
+            "kind": "model",
+            "model": "agy/gemini-3.5-flash-lite",
+            "providerId": "agy",
+            "connectionId": "56089309-b187-4e69-9bc9-23f0d3197302",
+            "weight": 0,
+            "label": "projectk473@gmail.com"
+          },
+          {
+            "id": "roxx-9-cbdcda68",
+            "kind": "model",
+            "model": "agy/gemini-3.5-flash-lite",
+            "providerId": "agy",
+            "connectionId": "f73903ef-d8bc-40e8-ac04-ec691b9e6d8f",
+            "weight": 0,
+            "label": "scopex.py@gmail.com"
+          },
+          {
+            "id": "roxx-10-f3e610ee",
+            "kind": "model",
+            "model": "agy/gemini-3.5-flash-lite",
+            "providerId": "agy",
+            "connectionId": "ff933a37-8426-4f78-9f09-c107530ec02d",
+            "weight": 0,
+            "label": "shishulkarm@gmail.com"
+          },
+          {
+            "id": "roxx-11-edf89af7",
+            "kind": "model",
+            "model": "agy/gemini-3.1-flash-lite",
+            "providerId": "agy",
+            "connectionId": "9e101801-00b9-404f-b3e6-2ad45e16fcb6",
+            "weight": 0,
+            "label": "mihirshishulkar1@gmail.com"
+          },
+          {
+            "id": "roxx-12-5a82c287",
+            "kind": "model",
+            "model": "agy/gemini-3.1-flash-lite",
+            "providerId": "agy",
+            "connectionId": "1ee5822b-1681-4bbf-af53-4bca7cf109b5",
+            "weight": 0,
+            "label": "shishulkarmihir@gmail.com"
+          },
+          {
+            "id": "roxx-13-0f988657",
+            "kind": "model",
+            "model": "agy/gemini-3.1-flash-lite",
+            "providerId": "agy",
+            "connectionId": "56089309-b187-4e69-9bc9-23f0d3197302",
+            "weight": 0,
+            "label": "projectk473@gmail.com"
+          },
+          {
+            "id": "roxx-14-61658edc",
+            "kind": "model",
+            "model": "agy/gemini-3.1-flash-lite",
+            "providerId": "agy",
+            "connectionId": "f73903ef-d8bc-40e8-ac04-ec691b9e6d8f",
+            "weight": 0,
+            "label": "scopex.py@gmail.com"
+          },
+          {
+            "id": "roxx-15-1531752f",
+            "kind": "model",
+            "model": "agy/gemini-3.1-flash-lite",
+            "providerId": "agy",
+            "connectionId": "ff933a37-8426-4f78-9f09-c107530ec02d",
+            "weight": 0,
+            "label": "shishulkarm@gmail.com"
+          },
+          {
+            "id": "roxx-16-b5da5c62",
+            "kind": "model",
+            "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+            "providerId": "openrouter",
+            "connectionId": "9bd5f0e6-e78d-4768-bf27-e3009dbcc65a",
+            "weight": 0,
+            "label": "WIN"
+          },
+          {
+            "id": "roxx-17-1c29a7e0",
+            "kind": "model",
+            "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free-high",
+            "providerId": "openrouter",
+            "connectionId": "9bd5f0e6-e78d-4768-bf27-e3009dbcc65a",
+            "weight": 0,
+            "label": "WIN"
+          },
+          {
+            "id": "roxx-18-e825b963",
+            "kind": "model",
+            "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free-medium",
+            "providerId": "openrouter",
+            "connectionId": "9bd5f0e6-e78d-4768-bf27-e3009dbcc65a",
+            "weight": 0,
+            "label": "WIN"
+          },
+          {
+            "id": "roxx-19-6fa1342e",
+            "kind": "model",
+            "model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+            "providerId": "openrouter",
+            "connectionId": "9bd5f0e6-e78d-4768-bf27-e3009dbcc65a",
+            "weight": 0,
+            "label": "WIN"
+          },
+          {
+            "id": "roxx-20-21699e8e",
+            "kind": "model",
+            "model": "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+            "providerId": "openrouter",
+            "connectionId": "9bd5f0e6-e78d-4768-bf27-e3009dbcc65a",
+            "weight": 0,
+            "label": "WIN"
+          },
+          {
+            "id": "roxx-21-9b1def63",
+            "kind": "model",
+            "model": "openrouter/google/gemma-4-31b-it:free",
+            "providerId": "openrouter",
+            "connectionId": "9bd5f0e6-e78d-4768-bf27-e3009dbcc65a",
+            "weight": 0,
+            "label": "WIN"
+          },
+          {
+            "id": "roxx-22-19311304",
+            "kind": "model",
+            "model": "openrouter/google/gemma-4-26b-a4b-it:free",
+            "providerId": "openrouter",
+            "connectionId": "9bd5f0e6-e78d-4768-bf27-e3009dbcc65a",
+            "weight": 0,
+            "label": "WIN"
+          },
+          {
+            "id": "roxx-23-0a80a889",
+            "kind": "model",
+            "model": "openrouter/openrouter/free",
+            "providerId": "openrouter",
+            "connectionId": "9bd5f0e6-e78d-4768-bf27-e3009dbcc65a",
+            "weight": 0,
+            "label": "WIN"
+          },
+          {
+            "id": "roxx-24-037accb5",
+            "kind": "model",
+            "model": "openadapter/0G-DeepSeek-v4-Flash",
+            "providerId": "openadapter",
+            "connectionId": "b36b8446-4724-4275-897e-a43e7fb6d8cc",
+            "weight": 0,
+            "label": "main"
+          },
+          {
+            "id": "roxx-25-0a03ff5c",
+            "kind": "model",
+            "model": "openadapter/DeepSeek-V4-Flash",
+            "providerId": "openadapter",
+            "connectionId": "b36b8446-4724-4275-897e-a43e7fb6d8cc",
+            "weight": 0,
+            "label": "main"
+          },
+          {
+            "id": "roxx-26-65b93a1a",
+            "kind": "model",
+            "model": "openadapter/0G-Qwen-VL",
+            "providerId": "openadapter",
+            "connectionId": "b36b8446-4724-4275-897e-a43e7fb6d8cc",
+            "weight": 0,
+            "label": "main"
+          },
+          {
+            "id": "roxx-27-4edefa5c",
+            "kind": "model",
+            "model": "agentrouter/deepseek-v4.1-flash",
+            "providerId": "agentrouter",
+            "connectionId": "a023764b-66d2-40ec-89d8-05610baa3422",
+            "weight": 0,
+            "label": "main-2"
+          },
+          {
+            "id": "roxx-28-7ee9519d",
+            "kind": "model",
+            "model": "free-ai/qwen3-coder",
+            "providerId": "free-ai",
+            "connectionId": "63a80a55-9109-42b2-992d-78f7c45199a2",
+            "weight": 0,
+            "label": "main"
+          },
+          {
+            "id": "roxx-29-655f4aeb",
+            "kind": "model",
+            "model": "free-ai/qwen-coder",
+            "providerId": "free-ai",
+            "connectionId": "63a80a55-9109-42b2-992d-78f7c45199a2",
+            "weight": 0,
+            "label": "main"
+          },
+          {
+            "id": "roxx-30-73e187f5",
+            "kind": "model",
+            "model": "free-ai/qwen3-8b",
+            "providerId": "free-ai",
+            "connectionId": "63a80a55-9109-42b2-992d-78f7c45199a2",
+            "weight": 0,
+            "label": "main"
+          },
+          {
+            "id": "roxx-31-b4f54957",
+            "kind": "model",
+            "model": "free-ai/qwen7b",
+            "providerId": "free-ai",
+            "connectionId": "63a80a55-9109-42b2-992d-78f7c45199a2",
+            "weight": 0,
+            "label": "main"
+          },
+          {
+            "id": "roxx-32-40d1a878",
+            "kind": "model",
+            "model": "free-ai/mistral",
+            "providerId": "free-ai",
+            "connectionId": "63a80a55-9109-42b2-992d-78f7c45199a2",
+            "weight": 0,
+            "label": "main"
+          },
+          {
+            "id": "roxx-33-88933c43",
+            "kind": "model",
+            "model": "free-ai/deepseek-r1",
+            "providerId": "free-ai",
+            "connectionId": "63a80a55-9109-42b2-992d-78f7c45199a2",
+            "weight": 0,
+            "label": "main"
+          },
+          {
+            "id": "roxx-34-1d6f592c",
+            "kind": "model",
+            "model": "ddgw/gpt-5.4-mini",
+            "providerId": "ddgw",
+            "weight": 0
+          },
+          {
+            "id": "roxx-35-0dd7e072",
+            "kind": "model",
+            "model": "ddgw/gpt-5.6-luna",
+            "providerId": "ddgw",
+            "weight": 0
+          },
+          {
+            "id": "roxx-36-4010774c",
+            "kind": "model",
+            "model": "ddgw/claude-haiku-4-5",
+            "providerId": "ddgw",
+            "weight": 0
+          },
+          {
+            "id": "roxx-37-36efac6d",
+            "kind": "model",
+            "model": "ddgw/mistral-small-2603",
+            "providerId": "ddgw",
+            "weight": 0
+          },
+          {
+            "id": "roxx-38-d5f1ed19",
+            "kind": "model",
+            "model": "opencode-zen/mimo-v2.6-flash-free",
+            "providerId": "opencode-zen",
+            "connectionId": "a90776dc-6b01-434b-aadd-fca0789e3abb",
+            "weight": 0,
+            "label": "OpenCode Account 1"
+          },
+          {
+            "id": "roxx-39-e8ae40e5",
+            "kind": "model",
+            "model": "opencode-zen/deepseek-v4.1-flash-free",
+            "providerId": "opencode-zen",
+            "connectionId": "a90776dc-6b01-434b-aadd-fca0789e3abb",
+            "weight": 0,
+            "label": "OpenCode Account 1"
+          },
+          {
+            "id": "roxx-40-2859abaf",
+            "kind": "model",
+            "model": "opencode-zen/nemotron-3.5-lightning-free",
+            "providerId": "opencode-zen",
+            "connectionId": "a90776dc-6b01-434b-aadd-fca0789e3abb",
+            "weight": 0,
+            "label": "OpenCode Account 1"
+          },
+          {
+            "id": "roxx-41-30463459",
+            "kind": "model",
+            "model": "opencode/mimo-v2.5-free",
+            "providerId": "opencode",
+            "weight": 0
+          }
+        ],
+        "strategy": "priority",
+        "config": {
+          "maxRetries": 2,
+          "retryDelayMs": 1500,
+          "handoffThreshold": 0.85,
+          "handoffModel": "",
+          "maxMessagesForSummary": 30,
+          "trackMetrics": true,
+          "reasoningTokenBufferEnabled": true,
+          "compressionMode": "aggressive",
+          "zeroLatencyOptimizationsEnabled": false,
+          "candidatePool": [
+            "agy",
+            "openrouter",
+            "openadapter",
+            "agentrouter",
+            "free-ai",
+            "ddgw",
+            "opencode-zen"
+          ],
+          "weights": {
+            "quota": 0.16,
+            "health": 0.2,
+            "costInv": 0.16,
+            "latencyInv": 0.12,
+            "taskFit": 0.08,
+            "stability": 0.05,
+            "tierPriority": 0.05,
+            "tierAffinity": 0.05,
+            "specificityMatch": 0.05,
+            "contextAffinity": 0.08,
+            "cacheAffinity": 0,
+            "sessionAvailability": 0.05,
+            "resetWindowAffinity": 0,
+            "connectionDensity": 0.0476,
+            "quality": 0.03,
+            "reliability": 0
+          },
+          "modePack": "quality-first",
+          "explorationRate": 0.05,
+          "routerStrategy": "latency",
+          "slaHardConstraints": false,
+          "modelSort": {
+            "method": "name"
+          }
+        }
+      }
+    },
+    "computed_context_length": 200000
   },
   {
     "name": "gemini",
@@ -231,6 +970,7 @@
     "sortOrder": 2,
     "createdAt": "2026-11-25T05:26:25.648Z",
     "updatedAt": "2026-11-25T05:38:59.692Z",
-    "version": 2
+    "version": 2,
+    "computed_context_length": 1000000
   }
 ]
