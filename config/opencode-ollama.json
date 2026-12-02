@@ -1,0 +1,50 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "omniroute": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "OmniRoute",
+      "options": {
+        "baseURL": "http://localhost:20128/v1",
+        "apiKey": "YOUR_OMNIROUTE_API_KEY"
+      },
+      "models": {
+        "ROXX": {
+          "name": "ROXX (All Models)"
+        },
+        "auto/best-coding": {
+          "name": "Auto Best Coding"
+        },
+        "agy/claude-opus-4-6-thinking": {
+          "name": "AGY Claude Opus 4.6 Thinking"
+        },
+        "agy/claude-sonnet-4-6": {
+          "name": "AGY Claude Sonnet 4.6"
+        },
+        "oc/claude-opus-5": {
+          "name": "OC Claude Opus 5"
+        },
+        "oc/claude-sonnet-5": {
+          "name": "OC Claude Sonnet 5"
+        },
+        "dva/claude-opus-5-max": {
+          "name": "DVA Claude Opus 5 Max"
+        }
+      }
+    },
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama local",
+      "options": {
+        "baseURL": "http://127.0.0.1:11434/v1",
+        "apiKey": "ollama"
+      },
+      "models": {
+        "llama3:latest": {
+          "name": "llama3 (local)"
+        }
+      }
+    }
+  },
+  "model": "ollama/llama3:latest"
+}

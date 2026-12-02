@@ -1,0 +1,236 @@
+[
+  {
+    "name": "ROXX",
+    "models": [
+      {
+        "id": "roxx-model-1-opencode-mimo-v2-5-free",
+        "kind": "model",
+        "model": "opencode/mimo-v2.5-free",
+        "providerId": "opencode",
+        "weight": 0
+      }
+    ],
+    "strategy": "round-robin",
+    "config": {
+      "maxRetries": 2,
+      "retryDelayMs": 1500,
+      "handoffThreshold": 0.85,
+      "handoffModel": "",
+      "maxMessagesForSummary": 30,
+      "trackMetrics": true,
+      "reasoningTokenBufferEnabled": true,
+      "compressionMode": "ultra",
+      "zeroLatencyOptimizationsEnabled": false,
+      "candidatePool": [
+        "claude",
+        "agy"
+      ],
+      "weights": {
+        "quota": 0.16,
+        "health": 0.2,
+        "costInv": 0.16,
+        "latencyInv": 0.12,
+        "taskFit": 0.08,
+        "stability": 0.05,
+        "tierPriority": 0.05,
+        "tierAffinity": 0.05,
+        "specificityMatch": 0.05,
+        "contextAffinity": 0.08,
+        "cacheAffinity": 0,
+        "sessionAvailability": 0.05,
+        "resetWindowAffinity": 0
+      },
+      "modePack": "quality-first",
+      "explorationRate": 0.05,
+      "routerStrategy": "latency",
+      "slaHardConstraints": false
+    },
+    "id": "694a5454-4759-491e-9f9a-fcd68a8fc9ce",
+    "isHidden": false,
+    "sortOrder": 1,
+    "createdAt": "2026-09-01T14:23:22.080Z",
+    "updatedAt": "2026-11-26T06:49:35.273Z",
+    "version": 2,
+    "repairNote": "[db-health:2026-09-12T11:24:23.820Z] 18 missing connection pin(s) cleared."
+  },
+  {
+    "name": "gemini",
+    "models": [
+      {
+        "id": "gemini-model-1-agy-claude-sonnet-4-6-9e101801-00b9-404f-b3e6-2ad45e16fcb6",
+        "kind": "model",
+        "model": "agy/claude-sonnet-4-6",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-2-agy-claude-sonnet-4-6-1ee5822b-1681-4bbf-af53-4bca7cf109b5",
+        "kind": "model",
+        "model": "agy/claude-sonnet-4-6",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-3-agy-claude-sonnet-4-6-56089309-b187-4e69-9bc9-23f0d3197302",
+        "kind": "model",
+        "model": "agy/claude-sonnet-4-6",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-4-agy-claude-sonnet-4-6-f73903ef-d8bc-40e8-ac04-ec691b9e6d8f",
+        "kind": "model",
+        "model": "agy/claude-sonnet-4-6",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-5-agy-claude-sonnet-4-6-a4097500-9b4b-48aa-aa59-9d399d3aa323",
+        "kind": "model",
+        "model": "agy/claude-sonnet-4-6",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-6-agy-claude-sonnet-4-6-ff933a37-8426-4f78-9f09-c107530ec02d",
+        "kind": "model",
+        "model": "agy/claude-sonnet-4-6",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-7-agy-gemini-3-1-flash-lite-9e101801-00b9-404f-b3e6-2ad45e16fcb6",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-8-agy-gemini-3-1-flash-lite-1ee5822b-1681-4bbf-af53-4bca7cf109b5",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-9-agy-gemini-3-1-flash-lite-56089309-b187-4e69-9bc9-23f0d3197302",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-10-agy-gemini-3-1-flash-lite-f73903ef-d8bc-40e8-ac04-ec691b9e6d8f",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-11-agy-gemini-3-1-flash-lite-a4097500-9b4b-48aa-aa59-9d399d3aa323",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-12-agy-gemini-3-1-flash-lite-ff933a37-8426-4f78-9f09-c107530ec02d",
+        "kind": "model",
+        "model": "agy/gemini-3.1-flash-lite",
+        "providerId": "agy",
+        "weight": 0,
+        "label": "ACCOUNT_LABEL"
+      },
+      {
+        "id": "gemini-model-13-tabitoken-claude-opus-4-8-thinking-82bbc872-64e0-4651-b843-387575b30afb",
+        "kind": "model",
+        "model": "tabitoken/claude-opus-4-8-thinking",
+        "providerId": "tabitoken",
+        "weight": 0,
+        "label": "main-4"
+      },
+      {
+        "id": "gemini-model-14-tabitoken-claude-opus-4-8-thinking-098c5cde-8239-48b3-8ceb-86cf7ec77003",
+        "kind": "model",
+        "model": "tabitoken/claude-opus-4-8-thinking",
+        "providerId": "tabitoken",
+        "weight": 0,
+        "label": "main-3"
+      },
+      {
+        "id": "gemini-model-15-tabitoken-claude-opus-4-8-thinking-580f77c6-1675-48e0-a436-d05f717878e5",
+        "kind": "model",
+        "model": "tabitoken/claude-opus-4-8-thinking",
+        "providerId": "tabitoken",
+        "weight": 0,
+        "label": "main-2"
+      },
+      {
+        "id": "gemini-model-16-tabitoken-claude-opus-4-8-thinking-17f4da58-ab5e-430d-9297-3515bbfe0265",
+        "kind": "model",
+        "model": "tabitoken/claude-opus-4-8-thinking",
+        "providerId": "tabitoken",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "gemini-model-17-agentrouter-gpt-6-1-sol-a023764b-66d2-40ec-89d8-05610baa3422",
+        "kind": "model",
+        "model": "agentrouter/gpt-6.1-sol",
+        "providerId": "agentrouter",
+        "weight": 0,
+        "label": "main-2"
+      },
+      {
+        "id": "gemini-model-18-agentrouter-gpt-6-1-sol-67f6b7d5-8c93-4946-8cd1-4dc84ba14fb9",
+        "kind": "model",
+        "model": "agentrouter/gpt-6.1-sol",
+        "providerId": "agentrouter",
+        "weight": 0,
+        "label": "OC"
+      },
+      {
+        "id": "gemini-model-19-agentrouter-gpt-6-1-sol-18f12343-8811-4ef4-b9e5-717406a56c5f",
+        "kind": "model",
+        "model": "agentrouter/gpt-6.1-sol",
+        "providerId": "agentrouter",
+        "weight": 0,
+        "label": "main-3"
+      },
+      {
+        "id": "gemini-model-20-firecrawl-web-df9bcd3f-4afc-4ed8-bc00-3dd0408b6dc7",
+        "kind": "model",
+        "model": "firecrawl/web",
+        "providerId": "firecrawl",
+        "weight": 0,
+        "label": "main"
+      },
+      {
+        "id": "gemini-model-21-firecrawl-web",
+        "kind": "model",
+        "model": "firecrawl/web",
+        "providerId": "firecrawl",
+        "weight": 0
+      }
+    ],
+    "strategy": "priority",
+    "id": "9bc237e1-0671-4d17-bbf0-ad8795143ea9",
+    "config": {},
+    "isHidden": false,
+    "sortOrder": 2,
+    "createdAt": "2026-11-25T05:26:25.648Z",
+    "updatedAt": "2026-11-25T05:38:59.692Z",
+    "version": 2
+  }
+]

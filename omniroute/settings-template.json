@@ -1,0 +1,29 @@
+{
+  "autoRefreshProviderQuota": true,
+  "autoRefreshProviderQuotaInterval": 10,
+  "call_log_pipeline_enabled": true,
+  "chaosModeConfig": {
+    "enabled": true,
+    "defaultMode": "collaborative",
+    "providerOverrides": [],
+    "timeoutMs": 120000,
+    "maxTokens": 4096
+  },
+  "comboConfigMode": "expert",
+  "instanceName": "ROXX",
+  "modelsDevSyncEnabled": true,
+  "modelsDevSyncInterval": 3600000,
+  "preferClaudeCodeForUnprefixedClaudeModels": false,
+  "providerStrategies": {
+    "agy": {
+      "fallbackStrategy": "round-robin",
+      "stickyRoundRobinLimit": 1
+    }
+  },
+  "requireLogin": true,
+  "thinkingBudget": {
+    "mode": "adaptive",
+    "customBudget": 10240,
+    "effortLevel": "medium"
+  }
+}

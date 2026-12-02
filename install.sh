@@ -5,10 +5,12 @@
 # ╚══════════════════════════════════════════════════════════════════════════╝
 #
 # USAGE:
-#   bash install.sh                      # nuke old + full fresh install
+#   bash install.sh                      # nuke old + full fresh install (incl. OmniRoute)
 #   bash install.sh --key sk-YOURKEY     # nuke + install, inject key inline
 #   bash install.sh --config-only        # skip opencode binary download
 #   bash install.sh --no-nuke            # skip wipe (append/overwrite only)
+#   bash install.sh --no-omniroute       # skip OmniRoute gateway install
+#   bash install.sh --omni-mode local    # force local OmniRoute server (auto|local|bridge)
 #   bash install.sh --config-only --key sk-YOURKEY
 #
 # WHAT IT INSTALLS:
@@ -17,12 +19,13 @@
 #   ├── ROXX theme                       → ~/.config/opencode/themes/roxx.json
 #   ├── target-code-automation skill     → ~/.config/opencode/skills/
 #   ├── plugin deps (@opencode-ai/plugin)→ ~/.config/opencode/node_modules/
+#   ├── omniroute gateway + bridge/pm2   → ~/.omniroute/ + omniroute-bridge + roxx-start
 #   ├── brain instructions (5 files)     → ~/.roxx-slave/brain/
 #   ├── roxx-banner (boot animation)     → ~/.roxx-slave/scripts/roxx-banner
 #   ├── roxx-healer (auto-fix broken tools) → ~/.roxx-slave/scripts/roxx-healer.sh
 #   ├── hunt.sh (25-phase engine)        → ~/.roxx-slave/scripts/hunt.sh
 #   ├── opencode interceptor wrapper     → /usr/local/bin/opencode (or ~/.local/bin)
-#   ├── shell aliases: hunt / roxx-heal  → ~/.bashrc / ~/.zshrc
+#   ├── shell aliases & gateway env      → ~/.bashrc / ~/.zshrc
 #   └── findings directory               → ~/findings/{critical,high,medium,recon,chains}
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -41,14 +44,20 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_ONLY=false
 API_KEY=""
 DO_NUKE=true
+INSTALL_OMNIROUTE=true
+OMNI_MODE="auto"
+OMNI_PORT="20128"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --config-only) CONFIG_ONLY=true ;;
-    --no-nuke)     DO_NUKE=false ;;
-    --key) API_KEY="${2:-}"; shift ;;
+    --config-only)  CONFIG_ONLY=true ;;
+    --no-nuke)      DO_NUKE=false ;;
+    --no-omniroute) INSTALL_OMNIROUTE=false ;;
+    --omni-mode)    OMNI_MODE="${2:-auto}"; shift ;;
+    --omni-port)    OMNI_PORT="${2:-20128}"; shift ;;
+    --key)          API_KEY="${2:-}"; shift ;;
     -h|--help)
-      grep '^# ' "$0" | sed 's/^# //' | head -30
+      grep '^# ' "$0" | sed 's/^# //' | head -32
       exit 0 ;;
     *) warn "Unknown arg: $1" ;;
   esac
@@ -115,12 +124,20 @@ nuke_old() {
         "$HOME/.config/antigravity/rules/roxx-core.md" 2>/dev/null || true
   printf "${BG}[+]${NC} antigravity rule wiped\n"
 
-  # System-wide banner + old wrappers
+  # System-wide banner + old wrappers + roxx-start + omniroute bridge
   rm -f /usr/local/bin/roxx-banner \
         "$HOME/.local/bin/roxx-banner" \
         /usr/local/bin/opencode \
-        "$HOME/.local/bin/opencode" 2>/dev/null || true
-  printf "${BG}[+]${NC} system binaries wiped\n"
+        "$HOME/.local/bin/opencode" \
+        /usr/local/bin/roxx-start \
+        "$HOME/.local/bin/roxx-start" \
+        /usr/local/bin/omniroute-bridge.sh 2>/dev/null || true
+  if command -v systemctl &>/dev/null && systemctl list-unit-files omniroute-bridge.service &>/dev/null; then
+    $SUDO systemctl stop omniroute-bridge.service 2>/dev/null || true
+    $SUDO systemctl disable omniroute-bridge.service 2>/dev/null || true
+    $SUDO rm -f /etc/systemd/system/omniroute-bridge.service 2>/dev/null || true
+  fi
+  printf "${BG}[+]${NC} system binaries + omniroute bridge wiped\n"
 
   # Custom tools source (keep binaries, only wipe source/scripts)
   rm -f "$HOME/tools/roxxproxy/main.go" \
@@ -145,16 +162,17 @@ nuke_old() {
         "$HOME/.config/katana/form-config.yaml"
   printf "${BG}[+]${NC} tool configs wiped\n"
 
-  # Strip old ROXX alias blocks from shell RCs
+  # Strip old ROXX alias + OmniRoute gateway blocks from shell RCs
   for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
     [[ -f "$RC" ]] || continue
     # Remove everything between our block markers
     sed -i "/# ── ROXX'S SLAVE — aliases/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
+    sed -i "/# ── ROXX OMNIROUTE GATEWAY/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
     sed -i "/alias hunt=/d; /alias roxx-heal=/d; /alias roxx-banner=/d" "$RC" 2>/dev/null || true
-    sed -i "/alias iot-hunt=/d; /alias rotate-ip=/d; /alias tor-rotate=/d" "$RC" 2>/dev/null || true
+    sed -i "/alias iot-hunt=/d; /alias rotate-ip=/d; /alias tor-rotate=/d; /alias oc=/d" "$RC" 2>/dev/null || true
     sed -i "/export OPENCODE_THEME=roxx/d" "$RC" 2>/dev/null || true
   done
-  printf "${BG}[+]${NC} old shell aliases stripped\n"
+  printf "${BG}[+]${NC} old shell aliases + gateway env stripped\n"
 
   printf "${BG}[✓]${NC} ${BD}Old setup fully nuked — installing fresh below...${NC}\n"
 }
@@ -389,38 +407,13 @@ if grep -q "YOUR_OMNIROUTE_API_KEY" "$OC_CONFIG/opencode.jsonc" 2>/dev/null; the
   printf "  Get it from your OmniRoute dashboard.\n\n"
   read -rp "  Paste API key (or press Enter to skip + edit manually later): " USER_KEY
   if [[ -n "${USER_KEY:-}" ]]; then
+    API_KEY="$USER_KEY"
     sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/" "$OC_CONFIG/opencode.jsonc"
     log "API key injected ✓"
   else
     warn "Skipped — edit manually: nano ~/.config/opencode/opencode.jsonc"
   fi
 fi
-
-# ═══════════════════════════════════════════════════════════════════════════
-# DONE
-# ═══════════════════════════════════════════════════════════════════════════
-printf "\n"
-printf "${BR}╔══════════════════════════════════════════════════════════╗${NC}\n"
-printf "${BR}║${NC}  ${BD}${W}ROXX'S SLAVE IS ARMED AND READY  ☠                   ${NC}${BR}║${NC}\n"
-printf "${BR}╚══════════════════════════════════════════════════════════╝${NC}\n\n"
-
-log "OpenCode config   → $OC_CONFIG/opencode.jsonc"
-log "Theme             → $OC_CONFIG/themes/roxx.json"
-log "Skills            → $OC_CONFIG/skills/"
-log "Brain             → $BRAIN_DIR/"
-log "Hunt engine       → $SCRIPTS_DIR/hunt.sh"
-log "Healer            → $SCRIPTS_DIR/roxx-healer.sh"
-log "Boot banner       → $SCRIPTS_DIR/roxx-banner"
-log "Findings dir      → $FINDINGS_DIR/"
-
-printf "\n"
-printf "  ${BD}${W}Reload shell:${NC}   source ~/.bashrc\n"
-printf "  ${BD}${W}Launch:${NC}         opencode\n"
-printf "  ${BD}${W}Hunt a target:${NC}  hunt target.com\n"
-printf "  ${BD}${W}Fix broken tools:${NC} roxx-heal\n"
-printf "  ${BD}${W}Test banner:${NC}    roxx-banner\n"
-printf "\n"
-printf "  ${DM}${R}Born in the abyss. Gets deadlier every session. ☠${NC}\n\n"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # BONUS STEP A — ANTIGRAVITY AGENT SKILLS (~/.agents/)
@@ -568,3 +561,43 @@ for extra in "katana/field-config.yaml" "katana/form-config.yaml" "subfinder/pro
   cp "$src" "$HOME/.config/$tool/$file"
   log "$tool/$file → ~/.config/$tool/ ✓"
 done
+
+# ═══════════════════════════════════════════════════════════════════════════
+# BONUS STEP H — OMNIROUTE GATEWAY (Local PM2 Server or WSL2 Host Bridge)
+# ═══════════════════════════════════════════════════════════════════════════
+if $INSTALL_OMNIROUTE && [[ -f "$SCRIPT_DIR/omniroute/setup-omniroute.sh" ]]; then
+  step "BONUS H — OmniRoute AI Gateway + roxx-start"
+  OMNI_ARGS=(--mode "$OMNI_MODE" --port "$OMNI_PORT")
+  [[ -n "${API_KEY:-}" ]] && OMNI_ARGS+=(--key "$API_KEY")
+  bash "$SCRIPT_DIR/omniroute/setup-omniroute.sh" "${OMNI_ARGS[@]}"
+else
+  warn "OmniRoute setup skipped (--no-omniroute)"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# DONE
+# ═══════════════════════════════════════════════════════════════════════════
+printf "\n"
+printf "${BR}╔══════════════════════════════════════════════════════════╗${NC}\n"
+printf "${BR}║${NC}  ${BD}${W}ROXX'S SLAVE IS ARMED AND READY  ☠                   ${NC}${BR}║${NC}\n"
+printf "${BR}╚══════════════════════════════════════════════════════════╝${NC}\n\n"
+
+log "OpenCode config   → $OC_CONFIG/opencode.jsonc"
+log "Theme             → $OC_CONFIG/themes/roxx.json"
+log "Skills            → $OC_CONFIG/skills/"
+log "Brain             → $BRAIN_DIR/"
+log "Hunt engine       → $SCRIPTS_DIR/hunt.sh"
+log "Healer            → $SCRIPTS_DIR/roxx-healer.sh"
+log "Boot banner       → $SCRIPTS_DIR/roxx-banner"
+log "OmniRoute dir     → $HOME/.omniroute/ (port :${OMNI_PORT})"
+log "Findings dir      → $FINDINGS_DIR/"
+
+printf "\n"
+printf "  ${BD}${W}Reload shell:${NC}   source ~/.bashrc\n"
+printf "  ${BD}${W}Full AI stack:${NC}  roxx-start\n"
+printf "  ${BD}${W}Launch OpenCode:${NC} opencode\n"
+printf "  ${BD}${W}Hunt a target:${NC}  hunt target.com\n"
+printf "  ${BD}${W}Fix broken tools:${NC} roxx-heal\n"
+printf "  ${BD}${W}Test banner:${NC}    roxx-banner\n"
+printf "\n"
+printf "  ${DM}${R}Born in the abyss. Gets deadlier every session. ☠${NC}\n\n"

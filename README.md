@@ -28,24 +28,31 @@ cd roxx-opencode-setup
 bash install.sh
 ```
 
-That's it. Everything installs automatically — OpenCode binary, config, theme, brain, banner, hunt engine, shell aliases.
+That's it. Everything installs automatically — nukes old setup, installs OpenCode binary, config, theme, **OmniRoute gateway + WSL2 bridge / PM2 server**, brain, banner, hunt engine, and shell aliases.
 
 ---
 
 ## 🚀 Install Options
 
 ```bash
-# Full install — downloads opencode + everything, asks for API key
+# Full install — nukes old + installs OpenCode, OmniRoute & everything
 bash install.sh
 
 # Full install — API key inline, zero prompts
 bash install.sh --key sk-YOUR_OMNIROUTE_KEY
 
-# Config only — opencode already installed, just deploy ROXX config
+# Config only — opencode already installed, just deploy ROXX config + OmniRoute
 bash install.sh --config-only
 
 # Config only + key inline — fastest
 bash install.sh --config-only --key sk-YOUR_OMNIROUTE_KEY
+
+# Force local OmniRoute server (instead of WSL2 bridge auto-detection)
+bash install.sh --omni-mode local --key sk-YOUR_OMNIROUTE_KEY
+
+# Skip wiping old setup / skip OmniRoute
+bash install.sh --no-nuke
+bash install.sh --no-omniroute
 ```
 
 ---
@@ -64,6 +71,13 @@ bash install.sh --config-only --key sk-YOUR_OMNIROUTE_KEY
     └── target-code-automation/
         └── SKILL.md                    ← Autonomous code ingestion + attack surface skill
 
+~/.omniroute/                           ← OmniRoute gateway config & templates
+├── .env                                ← Server host/port + auto-generated encryption key
+├── combos-template.json                ← ROXX + gemini smart fallback combos
+├── model-aliases.json                  ← 26 model aliases (AGY, OpenRouter free, Gemini)
+├── settings-template.json              ← Chaos mode, thinking budget, provider strategies
+└── claude-omniroute-settings.json      ← Claude Code OmniRoute profile
+
 ~/.roxx-slave/
 ├── brain/
 │   ├── AGENTS.md                       ← Core AI identity, auth context, output format
@@ -76,8 +90,10 @@ bash install.sh --config-only --key sk-YOUR_OMNIROUTE_KEY
     ├── roxx-healer.sh                  ← Mega auto-healer (fixes 14 failure classes)
     └── hunt.sh                         ← 25-phase autonomous bug bounty engine
 
-/usr/local/bin/opencode (or ~/.local/bin/opencode)
-    └── opencode-wrapper.sh             ← Interceptor: auto-loads banner + sets ROXX theme
+/usr/local/bin/ (or ~/.local/bin/)
+├── opencode                            ← Interceptor: auto-loads banner + sets ROXX theme
+├── roxx-start                          ← Tmux stack launcher (OmniRoute + Claude + OpenCode + Shell)
+└── omniroute-bridge.sh                 ← WSL2 → Windows host socat bridge (:20128)
 
 ~/findings/                             ← Pre-created output directory
     └── {critical,high,medium,recon,chains,js,params,screenshots}/
