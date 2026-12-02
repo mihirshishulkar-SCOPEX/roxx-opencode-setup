@@ -10,25 +10,58 @@
       },
       "models": {
         "ROXX": {
-          "name": "ROXX (All Models)"
+          "name": "ROXX (All Working Models Fallback)"
+        },
+        "gemini": {
+          "name": "Gemini Combo (AGY Flash + Lite)"
         },
         "auto/best-coding": {
           "name": "Auto Best Coding"
         },
-        "agy/claude-opus-4-6-thinking": {
-          "name": "AGY Claude Opus 4.6 Thinking"
+        "auto/best-reasoning": {
+          "name": "Auto Best Reasoning"
         },
-        "agy/claude-sonnet-4-6": {
-          "name": "AGY Claude Sonnet 4.6"
+        "auto/best-fast": {
+          "name": "Auto Best Fast"
         },
-        "oc/claude-opus-5": {
-          "name": "OC Claude Opus 5"
+        "agy/gemini-3-flash": {
+          "name": "AGY Gemini 3 Flash"
         },
-        "oc/claude-sonnet-5": {
-          "name": "OC Claude Sonnet 5"
+        "agy/gemini-3.5-flash-lite": {
+          "name": "AGY Gemini 3.5 Flash Lite"
         },
-        "dva/claude-opus-5-max": {
-          "name": "DVA Claude Opus 5 Max"
+        "agy/gemini-3.1-flash-lite": {
+          "name": "AGY Gemini 3.1 Flash Lite"
+        },
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": {
+          "name": "OpenRouter Nemotron 3 Ultra 550B (Free)"
+        },
+        "openrouter/nvidia/nemotron-3.5-lightning:free": {
+          "name": "OpenRouter Nemotron 3.5 Lightning (Free)"
+        },
+        "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
+          "name": "OpenRouter Nemotron 3 Nano Reasoning (Free)"
+        },
+        "openrouter/google/gemma-4-26b-a4b-it:free": {
+          "name": "OpenRouter Gemma 4 26B (Free)"
+        },
+        "openrouter/openrouter/free": {
+          "name": "OpenRouter Free Auto"
+        },
+        "openadapter/0G-DeepSeek-v4-Flash": {
+          "name": "OpenAdapter DeepSeek v4 Flash"
+        },
+        "openadapter/DeepSeek-V4-Flash": {
+          "name": "OpenAdapter DeepSeek V4 Flash"
+        },
+        "openadapter/0G-Qwen-VL": {
+          "name": "OpenAdapter Qwen VL"
+        },
+        "agentrouter/deepseek-v4.1-flash": {
+          "name": "AgentRouter DeepSeek v4.1 Flash"
+        },
+        "ddgw/gpt-5.4-mini": {
+          "name": "DDGW GPT-5.4 Mini"
         }
       }
     },

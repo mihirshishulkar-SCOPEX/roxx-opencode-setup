@@ -164,35 +164,10 @@ else
 fi
 
 # ── Step 4: Auto-seed settings, combos & auto-provision API key ───────────
-if [[ "$MODE" == "local" ]] && command -v omniroute &>/dev/null && _omni_probe "$BASE_URL"; then
-  # Apply ROXX settings (non-fatal if unsupported keys exist)
-  omniroute --base-url "$BASE_URL" settings patch-api-settings \
-    --body "@${OMNI_DIR}/settings-template.json" >/dev/null 2>&1 && \
-    log "Applied ROXX OmniRoute settings ✓" || true
-
-  # Seed ROXX combo if missing
-  if command -v python3 &>/dev/null; then
-    _existing_combos=$(omniroute --base-url "$BASE_URL" --output json combos get-api-combos 2>/dev/null || echo "[]")
-    if ! echo "$_existing_combos" | grep -q '"ROXX"'; then
-      _roxx_combo_json=$(python3 -c '
-import json
-combos = json.load(open("'"$OMNI_DIR/combos-template.json"'"))
-roxx = next((c for c in combos if c.get("name") == "ROXX"), None)
-if roxx:
-    payload = {"name": roxx["name"], "models": roxx.get("models", []), "strategy": roxx.get("strategy", "round-robin"), "config": roxx.get("config", {})}
-    print(json.dumps(payload))
-' 2>/dev/null || true)
-      if [[ -n "$_roxx_combo_json" ]]; then
-        omniroute --base-url "$BASE_URL" combos post-api-combos --body "$_roxx_combo_json" >/dev/null 2>&1 && \
-          log "Seeded ROXX smart combo into OmniRoute ✓" || true
-      fi
-    else
-      log "ROXX combo already present in OmniRoute ✓"
-    fi
-  fi
-
-  # Auto-create or reuse API key if not passed via --key
-  if [[ -z "$API_KEY" ]] && command -v python3 &>/dev/null; then
+# Works for BOTH local CLI and bridged HTTP when API_KEY is available
+if _omni_probe "$BASE_URL"; then
+  # If local mode + CLI available, auto-create/reuse API key first if missing
+  if [[ "$MODE" == "local" ]] && command -v omniroute &>/dev/null && [[ -z "$API_KEY" ]] && command -v python3 &>/dev/null; then
     _keys_json=$(omniroute --base-url "$BASE_URL" --output json api-keys get-api-keys 2>/dev/null || echo "")
     API_KEY=$(python3 -c '
 import sys, json
@@ -220,6 +195,78 @@ except Exception:
       [[ -n "$API_KEY" ]] && log "Auto-provisioned OmniRoute API key ✓"
     else
       log "Reusing existing active OmniRoute API key ✓"
+    fi
+  fi
+
+  # Apply ROXX settings (Vision Bridge + strategies)
+  if [[ "$MODE" == "local" ]] && command -v omniroute &>/dev/null; then
+    omniroute --base-url "$BASE_URL" settings patch-api-settings \
+      --body "@${OMNI_DIR}/settings-template.json" >/dev/null 2>&1 && \
+      log "Applied ROXX OmniRoute settings ✓" || true
+  elif [[ -n "$API_KEY" ]]; then
+    curl -sf -X PATCH "${BASE_URL}/api/settings" \
+      -H "Authorization: Bearer ${API_KEY}" \
+      -H "Content-Type: application/json" \
+      --data-binary "@${OMNI_DIR}/settings-template.json" >/dev/null 2>&1 && \
+      log "Synced ROXX OmniRoute settings via gateway ✓" || true
+  fi
+
+  # Seed ROXX combo if missing (or upgrade legacy broken ROXX combo)
+  if command -v python3 &>/dev/null; then
+    _existing_combos=""
+    if [[ "$MODE" == "local" ]] && command -v omniroute &>/dev/null; then
+      _existing_combos=$(omniroute --base-url "$BASE_URL" --output json combos get-api-combos 2>/dev/null || echo "")
+    elif [[ -n "$API_KEY" ]]; then
+      _existing_combos=$(curl -sf -H "Authorization: Bearer ${API_KEY}" "${BASE_URL}/api/combos" 2>/dev/null || echo "")
+    fi
+
+    if [[ -n "$_existing_combos" ]]; then
+      OMNI_BASE="$BASE_URL" OMNI_KEY="$API_KEY" OMNI_TPL="$OMNI_DIR/combos-template.json" OMNI_EXISTING="$_existing_combos" \
+      python3 - << 'PYEOF' 2>/dev/null || true
+import os, json, urllib.request, uuid
+
+base = os.environ["OMNI_BASE"]
+key = os.environ.get("OMNI_KEY", "")
+tpl = json.load(open(os.environ["OMNI_TPL"]))
+ex_raw = json.loads(os.environ["OMNI_EXISTING"])
+existing = ex_raw if isinstance(ex_raw, list) else ex_raw.get("combos", [])
+
+roxx_tpl = next((c for c in tpl if c.get("name") == "ROXX"), None)
+if not roxx_tpl:
+    raise SystemExit(0)
+
+# Deduplicate template models by (model, providerId) for clean generic seeding
+seen = set()
+clean_models = []
+for m in roxx_tpl.get("models", []):
+    k = (m.get("model"), m.get("providerId"))
+    if k in seen:
+        continue
+    seen.add(k)
+    clean_models.append({
+        "id": f"roxx-{len(clean_models)+1}-{uuid.uuid4().hex[:8]}",
+        "kind": "model",
+        "model": m.get("model"),
+        "providerId": m.get("providerId"),
+        "weight": 0,
+    })
+
+roxx_cur = next((c for c in existing if c.get("name") == "ROXX"), None)
+if not roxx_cur and key:
+    payload = json.dumps({"name": "ROXX", "models": clean_models, "strategy": "priority", "config": roxx_tpl.get("config", {})}).encode()
+    req = urllib.request.Request(f"{base}/api/combos", data=payload, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"}, method="POST")
+    urllib.request.urlopen(req, timeout=10).read()
+    print("[+] Seeded ROXX combo with", len(clean_models), "working models ✓")
+elif roxx_cur and key:
+    cur_models = [m.get("model") for m in roxx_cur.get("models", [])]
+    if "agentrouter/gpt-6.2-sol" in cur_models or "opencode-go/ox-alpha-free-max" in cur_models:
+        payload = json.dumps({"name": "ROXX", "models": clean_models, "strategy": "priority", "config": roxx_tpl.get("config", {})}).encode()
+        req = urllib.request.Request(f"{base}/api/combos/{roxx_cur['id']}", data=payload, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"}, method="PUT")
+        urllib.request.urlopen(req, timeout=10).read()
+        print("[+] Upgraded legacy ROXX combo with", len(clean_models), "working models ✓")
+    else:
+        print("[+] ROXX combo already up to date ✓")
+PYEOF
     fi
   fi
 fi
