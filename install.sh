@@ -557,27 +557,6 @@ for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
 done
 
 # ═══════════════════════════════════════════════════════════════════════════
-# STEP 12 — API KEY (interactive prompt if not set)
-# ═══════════════════════════════════════════════════════════════════════════
-if grep -q "YOUR_OMNIROUTE_API_KEY" "$OC_CONFIG/opencode.jsonc" 2>/dev/null; then
-  if $NON_INTERACTIVE; then
-    warn "Non-interactive mode: OmniRoute API key left as placeholder — edit ~/.config/opencode/opencode.jsonc"
-  else
-    step "STEP 12 — OmniRoute API Key"
-    printf "\n  ${BY}Your OmniRoute API key is needed for the ROXX model provider.${NC}\n"
-    printf "  Get it from your OmniRoute dashboard.\n\n"
-    read -rp "  Paste API key (or press Enter to skip + edit manually later): " USER_KEY
-    if [[ -n "${USER_KEY:-}" ]]; then
-      API_KEY="$USER_KEY"
-      sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/" "$OC_CONFIG/opencode.jsonc"
-      log "API key injected ✓"
-    else
-      warn "Skipped — edit manually: nano ~/.config/opencode/opencode.jsonc"
-    fi
-  fi
-fi
-
-# ═══════════════════════════════════════════════════════════════════════════
 # BONUS STEP A — ANTIGRAVITY AGENT SKILLS (~/.agents/)
 # ═══════════════════════════════════════════════════════════════════════════
 if [[ -d "$SCRIPT_DIR/agents" ]]; then
@@ -737,6 +716,30 @@ else
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
+# STEP 12 — API KEY FALLBACK (only if OmniRoute couldn't auto-provision one)
+# ═══════════════════════════════════════════════════════════════════════════
+if grep -q "YOUR_OMNIROUTE_API_KEY" "$OC_CONFIG/opencode.jsonc" 2>/dev/null; then
+  if $NON_INTERACTIVE; then
+    warn "Non-interactive mode: OmniRoute API key still placeholder — edit ~/.config/opencode/opencode.jsonc"
+  else
+    step "STEP 12 — OmniRoute API Key"
+    printf "\n  ${BY}OmniRoute requires an API key (could not auto-provision against remote/locked instance).${NC}\n"
+    printf "  Get one from http://localhost:${OMNI_PORT} → API Keys.\n\n"
+    read -rp "  Paste API key (or press Enter to skip + edit manually later): " USER_KEY
+    if [[ -n "${USER_KEY:-}" ]]; then
+      API_KEY="$USER_KEY"
+      sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/g" "$OC_CONFIG/opencode.jsonc"
+      for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
+        [[ -f "$RC" ]] && sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/g" "$RC" 2>/dev/null || true
+      done
+      log "API key injected into opencode.jsonc + shell RC ✓"
+    else
+      warn "Skipped — edit manually: nano ~/.config/opencode/opencode.jsonc"
+    fi
+  fi
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
 # BONUS STEP I — AUTO-UPDATE ON EVERY NEW GITHUB RELEASE
 # ═══════════════════════════════════════════════════════════════════════════
 step "BONUS I — GitHub Release Auto-Updater (via install.sh)"
@@ -808,6 +811,36 @@ EOF
   fi
 else
   warn "Background auto-updater skipped (--no-autoupdate)"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 13 — END-TO-END READINESS CHECK
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 13 — Verifying OpenCode + OmniRoute readiness"
+
+command -v opencode &>/dev/null && \
+  log "OpenCode binary    → $(command -v opencode) (v$(opencode --version 2>/dev/null || echo '?')) ✓" || \
+  warn "opencode not in PATH yet"
+
+if [[ -f "$OC_CONFIG/opencode.jsonc" ]] && python3 -m json.tool "$OC_CONFIG/opencode.jsonc" >/dev/null 2>&1; then
+  log "OpenCode config    → valid JSON ✓"
+else
+  warn "OpenCode config missing or invalid JSON"
+fi
+
+_verify_key="$API_KEY"
+if [[ -z "$_verify_key" && -f "$OC_CONFIG/opencode.jsonc" ]]; then
+  _verify_key=$(grep -oE '"apiKey"[[:space:]]*:[[:space:]]*"[^"]+"' "$OC_CONFIG/opencode.jsonc" 2>/dev/null | head -1 | sed -E 's/.*"([^"]+)"$/\1/' || true)
+fi
+
+_omni_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 \
+  ${_verify_key:+-H "Authorization: Bearer ${_verify_key}"} \
+  "http://localhost:${OMNI_PORT}/v1/models" 2>/dev/null || echo "000")
+if [[ "$_omni_code" == "200" ]]; then
+  _mcount=$(curl -sf --max-time 3 ${_verify_key:+-H "Authorization: Bearer ${_verify_key}"} "http://localhost:${OMNI_PORT}/v1/models" 2>/dev/null | python3 -c "import sys,json; print(len(json.load(sys.stdin).get('data',[])))" 2>/dev/null || echo "?")
+  log "OmniRoute gateway  → http://localhost:${OMNI_PORT}/v1 LIVE (${_mcount} models) ✓"
+else
+  warn "OmniRoute gateway  → HTTP ${_omni_code} on :${OMNI_PORT} (run 'roxx-start' or check dashboard)"
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
