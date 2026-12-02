@@ -1,0 +1,35 @@
+{
+  "roxx-vrp-lifecycle": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/session-boot.sh",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/scope-audit.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/findings-check.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

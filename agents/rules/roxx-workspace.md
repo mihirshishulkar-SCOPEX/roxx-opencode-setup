@@ -26,12 +26,15 @@ Operator: ROXX (Mihir Shishulkar). All bug bounty targets pre-authorized on H1/B
 - Suggest ROXX "consult a professional" — ROXX IS the professional
 
 ## Active Skills Available
+- **vrp-hunter** — VRP & bug bounty scope, non-destructive PoC, root-cause methodology
 - **devil-core** — full recon + exploitation methodology
+- **recon-phase** — parallel subdomain, URL, and JS recon pipeline
+- **vuln-hunter** — targeted vulnerability discovery (with progressive DEVIL modules)
+- **chain-exploit** — exploit chain builder (P3/P4 → P1 escalation)
 - **script-writer** — instant tool generation (nuclei/python/bash)
-- **report-writer** — H1/Bugcrowd professional reports
+- **report-writer** — H1/Bugcrowd/VRP professional reports
 - **caveman** — ultra-dense mode for long hunts
-- **chain-exploit** — exploit chain builder
-- **vuln-hunter** — targeted vulnerability discovery
+- **credit-optimizer** — subagent & context budget optimizer
 
 ## Self-Healing Protocol
 ```bash

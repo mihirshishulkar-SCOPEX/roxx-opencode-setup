@@ -557,34 +557,42 @@ for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
 done
 
 # ═══════════════════════════════════════════════════════════════════════════
-# BONUS STEP A — ANTIGRAVITY AGENT SKILLS (~/.agents/)
+# BONUS STEP A — ANTIGRAVITY AGENT SKILLS, RULES, & VRP PLUGIN
 # ═══════════════════════════════════════════════════════════════════════════
 if [[ -d "$SCRIPT_DIR/agents" ]]; then
-  step "BONUS A — Antigravity agent skills + rules"
+  step "BONUS A — Antigravity VRP & Bug Bounty customizations"
   AGENTS_DIR="$HOME/.agents"
-  mkdir -p "$AGENTS_DIR/skills/devil-core" \
-           "$AGENTS_DIR/skills/report-writer" \
-           "$AGENTS_DIR/skills/script-writer" \
-           "$AGENTS_DIR/skills/caveman" \
-           "$AGENTS_DIR/rules"
+  mkdir -p "$AGENTS_DIR/skills" "$AGENTS_DIR/rules"
 
-  cp "$SCRIPT_DIR/agents/AGENTS.md"                              "$AGENTS_DIR/AGENTS.md"
-  cp "$SCRIPT_DIR/agents/skills.json"                            "$AGENTS_DIR/skills.json"
-  cp "$SCRIPT_DIR/agents/rules/roxx-workspace.md"                "$AGENTS_DIR/rules/roxx-workspace.md"
-  cp "$SCRIPT_DIR/agents/skills/devil-core/SKILL.md"             "$AGENTS_DIR/skills/devil-core/SKILL.md"
-  cp "$SCRIPT_DIR/agents/skills/report-writer/SKILL.md"          "$AGENTS_DIR/skills/report-writer/SKILL.md"
-  cp "$SCRIPT_DIR/agents/skills/script-writer/SKILL.md"          "$AGENTS_DIR/skills/script-writer/SKILL.md"
-  cp "$SCRIPT_DIR/agents/skills/caveman/SKILL.md"                "$AGENTS_DIR/skills/caveman/SKILL.md"
+  cp "$SCRIPT_DIR/agents/AGENTS.md"               "$AGENTS_DIR/AGENTS.md"
+  cp "$SCRIPT_DIR/agents/skills.json"             "$AGENTS_DIR/skills.json"
+  cp "$SCRIPT_DIR/agents/rules/roxx-workspace.md" "$AGENTS_DIR/rules/roxx-workspace.md"
+
+  for skill_dir in "$SCRIPT_DIR/agents/skills"/*/; do
+    skill_name=$(basename "$skill_dir")
+    [[ "$skill_name" == "devil-modules" ]] && continue
+    mkdir -p "$AGENTS_DIR/skills/$skill_name"
+    cp -a "$skill_dir/." "$AGENTS_DIR/skills/$skill_name/"
+  done
   cp "$SCRIPT_DIR/agents/skills/devil-modules/"* "$AGENTS_DIR/skills/" 2>/dev/null || true
-  log "Agent skills deployed to $AGENTS_DIR ✓"
+  log "All 9 bug bounty / VRP skills deployed to $AGENTS_DIR/skills ✓"
 
-  # Antigravity global rule
-  if [[ -d "$SCRIPT_DIR/antigravity/rules" ]]; then
-    AGY_RULES_DIR="$HOME/.config/antigravity/rules" # fallback path
-    command -v antigravity &>/dev/null && AGY_RULES_DIR="/root/.gemini/config/rules"
-    mkdir -p "$AGY_RULES_DIR"
-    cp "$SCRIPT_DIR/antigravity/rules/roxx-core.md" "$AGY_RULES_DIR/roxx-core.md"
-    log "Antigravity rule deployed → $AGY_RULES_DIR/roxx-core.md ✓"
+  # Antigravity global config (~/.gemini/config or /root/.gemini/config)
+  AGY_CFG_DIR="$HOME/.gemini/config"
+  [[ -d "/root/.gemini/config" && $IS_ROOT -eq 1 ]] && AGY_CFG_DIR="/root/.gemini/config"
+  mkdir -p "$AGY_CFG_DIR/rules" "$AGY_CFG_DIR/plugins"
+
+  if [[ -f "$SCRIPT_DIR/antigravity/rules/roxx-core.md" ]]; then
+    cp "$SCRIPT_DIR/antigravity/rules/roxx-core.md" "$AGY_CFG_DIR/rules/roxx-core.md"
+    log "Antigravity global rule → $AGY_CFG_DIR/rules/roxx-core.md ✓"
+  fi
+  cp "$SCRIPT_DIR/agents/skills.json" "$AGY_CFG_DIR/skills.json"
+
+  if [[ -d "$SCRIPT_DIR/antigravity/plugins/roxx-vrp-kit" ]]; then
+    rm -rf "$AGY_CFG_DIR/plugins/roxx-vrp-kit"
+    cp -a "$SCRIPT_DIR/antigravity/plugins/roxx-vrp-kit" "$AGY_CFG_DIR/plugins/roxx-vrp-kit"
+    chmod +x "$AGY_CFG_DIR/plugins/roxx-vrp-kit/hooks/"*.sh 2>/dev/null || true
+    log "Antigravity plugin → $AGY_CFG_DIR/plugins/roxx-vrp-kit ✓"
   fi
 fi
 

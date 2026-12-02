@@ -1,0 +1,11 @@
+{
+  "name": "roxx-vrp-kit",
+  "author": {
+    "name": "ROXX (Mihir Shishulkar)"
+  },
+  "homepage": "https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup"
+  }
+}
