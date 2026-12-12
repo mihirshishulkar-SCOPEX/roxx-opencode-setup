@@ -69,7 +69,8 @@ bash install.sh --no-omniroute
 │   └── roxx.json                       ← Blood-red on black terminal theme
 └── skills/
     └── target-code-automation/
-        └── SKILL.md                    ← Autonomous code ingestion + attack surface skill
+        ├── SKILL.md                    ← Autonomous code ingestion + attack surface skill
+        └── engine.py                   ← Self-modifying analysis engine (ingest → map → probe → mutate)
 
 ~/.omniroute/                           ← OmniRoute gateway config & templates
 ├── .env                                ← Server host/port + auto-generated encryption key
@@ -96,7 +97,10 @@ bash install.sh --no-omniroute
 └── omniroute-bridge.sh                 ← WSL2 → Windows host socat bridge (:20128)
 
 ~/findings/                             ← Pre-created output directory
-    └── {critical,high,medium,recon,chains,js,params,screenshots}/
+    ├── {critical,high,medium,recon,chains,js,params,screenshots}/
+    └── dashboard/                      ← Per-target live hunt dashboard
+        ├── start_dashboard.sh          ←   auto-picks port from 8911, serves live.html
+        └── live.html                   ←   auto-refreshing hunt control page
 ```
 
 ---
@@ -132,7 +136,11 @@ cp config/package.json   ~/.config/opencode/package.json
 cp themes/roxx.json      ~/.config/opencode/themes/roxx.json
 cp skills/target-code-automation/SKILL.md \
    ~/.config/opencode/skills/target-code-automation/SKILL.md
+cp skills/target-code-automation/engine.py \
+   ~/.config/opencode/skills/target-code-automation/engine.py
 cp brain/*               ~/.roxx-slave/brain/
+mkdir -p ~/findings/dashboard
+cp dashboard/*           ~/findings/dashboard/
 ```
 
 ### 4. Scripts

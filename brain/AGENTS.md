@@ -59,3 +59,11 @@ Every finding gets analyzed for chain potential:
 - P3 (open redirect) + P2 (OAuth flaw) = P1 (account takeover)
 - P3 (self-XSS) + P3 (CSRF) = P2 (stored XSS → ATO chain)
 - P4 (SSRF partial) + cloud misconfiguration = P1 (credential theft)
+
+## Live Dashboard Protocol (MANDATORY)
+- EVERY hunt target gets its own live dashboard: `<findings>/<target>/live.html` fed by `<findings>/<target>/live.log`.
+- Serve it on port 8911 if free; if that port is taken, use the next free port and announce that target's URL.
+- Launcher: `/home/roxx/findings/dashboard/start_dashboard.sh <findings_target_dir>` (auto-picks the port and prints the URL).
+- Append hunt progress to live.log continuously; the page refreshes every second.
+- Open the dashboard URL in the user's browser when the target hunt starts, and keep it updated while hunting.
+

@@ -20,7 +20,7 @@
 #   ├── opencode binary (v1.19+)         → /usr/local/bin/opencode (or ~/.local/bin)
 #   ├── opencode config                  → ~/.config/opencode/opencode.jsonc
 #   ├── ROXX theme                       → ~/.config/opencode/themes/roxx.json
-#   ├── target-code-automation skill     → ~/.config/opencode/skills/
+#   ├── target-code-automation skill     → ~/.config/opencode/skills/ (SKILL.md + engine.py)
 #   ├── plugin deps (@opencode-ai/plugin)→ ~/.config/opencode/node_modules/
 #   ├── omniroute gateway + bridge/pm2   → ~/.omniroute/ + omniroute-bridge + roxx-start
 #   ├── release autoupdater              → ~/.roxx-slave/repo/install.sh --autoupdate (cron + systemd + roxx-update)
@@ -30,6 +30,7 @@
 #   ├── hunt.sh (25-phase engine)        → ~/.roxx-slave/scripts/hunt.sh
 #   ├── opencode interceptor wrapper     → /usr/local/bin/opencode (or ~/.local/bin)
 #   ├── shell aliases & gateway env      → ~/.bashrc / ~/.zshrc
+#   ├── live hunt dashboard              → ~/findings/dashboard/ (start_dashboard.sh + live.html)
 #   └── findings directory               → ~/findings/{critical,high,medium,recon,chains}
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -266,6 +267,10 @@ nuke_old() {
         "$SCRIPTS_DIR/opencode-wrapper.sh"
   printf "${BG}[+]${NC} scripts/ wiped\n"
 
+  # Live dashboard (reinstalled in STEP 8)
+  rm -rf "$FINDINGS_DIR/dashboard"
+  printf "${BG}[+]${NC} dashboard/ wiped\n"
+
   # Agent skills + rules
   rm -rf "$AGENTS_DIR/skills" "$AGENTS_DIR/rules"
   rm -f  "$AGENTS_DIR/AGENTS.md" "$AGENTS_DIR/skills.json"
@@ -421,6 +426,7 @@ mkdir -p \
   "$OC_CONFIG/skills/target-code-automation" \
   "$BRAIN_DIR" \
   "$SCRIPTS_DIR" \
+  "$FINDINGS_DIR/dashboard" \
   "$FINDINGS_DIR"/{critical,high,medium,recon,chains,js,params,screenshots}
 
 log "Directories created ✓"
@@ -457,7 +463,10 @@ log "ROXX dark-red theme deployed ✓"
 step "STEP 6 — Skills"
 cp "$SCRIPT_DIR/skills/target-code-automation/SKILL.md" \
    "$OC_CONFIG/skills/target-code-automation/SKILL.md"
-log "target-code-automation skill deployed ✓"
+cp "$SCRIPT_DIR/skills/target-code-automation/engine.py" \
+   "$OC_CONFIG/skills/target-code-automation/engine.py"
+chmod +x "$OC_CONFIG/skills/target-code-automation/engine.py"
+log "target-code-automation skill (SKILL.md + engine.py) deployed ✓"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 7 — BRAIN INSTRUCTIONS
@@ -493,6 +502,12 @@ fi
 
 log "hunt.sh (25-phase engine) ✓"
 log "roxx-healer.sh (mega auto-healer) ✓"
+
+# Live hunt dashboard (per-target, auto-picks port from 8911)
+cp "$SCRIPT_DIR/dashboard/start_dashboard.sh" "$FINDINGS_DIR/dashboard/start_dashboard.sh"
+cp "$SCRIPT_DIR/dashboard/live.html"             "$FINDINGS_DIR/dashboard/live.html"
+chmod +x "$FINDINGS_DIR/dashboard/start_dashboard.sh"
+log "live dashboard launcher → $FINDINGS_DIR/dashboard/start_dashboard.sh ✓"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 9 — OPENCODE INTERCEPTOR WRAPPER
@@ -869,6 +884,7 @@ log "Boot banner       → $SCRIPTS_DIR/roxx-banner"
 log "OmniRoute dir     → $HOME/.omniroute/ (port :${OMNI_PORT})"
 log "Auto-updater      → $REPO_DIR/install.sh --autoupdate"
 log "Findings dir      → $FINDINGS_DIR/"
+log "Live dashboard    → $FINDINGS_DIR/dashboard/start_dashboard.sh"
 
 printf "\n"
 printf "  ${BD}${W}Reload shell:${NC}   source ~/.bashrc\n"
