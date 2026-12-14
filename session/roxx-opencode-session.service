@@ -1,0 +1,11 @@
+[Unit]
+Description=ROXX OpenCode session — clone + auto-open every boot
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.roxx-slave/scripts/open-session.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=default.target

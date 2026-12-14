@@ -10,6 +10,7 @@
 #   bash install.sh --config-only        # skip opencode binary download
 #   bash install.sh --no-nuke            # skip wipe (append/overwrite only)
 #   bash install.sh --no-omniroute       # skip OmniRoute gateway install
+#   bash install.sh --no-tools           # skip hunt toolchain auto-downloads (go/apt)
 #   bash install.sh --omni-mode local    # force local OmniRoute server (auto|local|bridge)
 #   bash install.sh --autoupdate         # check GitHub for new release & update if newer
 #   bash install.sh --check-update       # check if a newer GitHub release/commit exists
@@ -31,6 +32,8 @@
 #   ├── opencode interceptor wrapper     → /usr/local/bin/opencode (or ~/.local/bin)
 #   ├── shell aliases & gateway env      → ~/.bashrc / ~/.zshrc
 #   ├── live hunt dashboard              → ~/findings/dashboard/ (start_dashboard.sh + live.html)
+#   ├── hunt toolchain (auto-download)   → ~/go/bin, $BIN_DIR (subfinder/httpx/nuclei/ffuf/dalfox/sqlmap/...)
+#   ├── session clone + autostart        → ~/roxx-opencode-setup, tmux 'roxx', cron @reboot + systemd user
 #   └── findings directory               → ~/findings/{critical,high,medium,recon,chains}
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -55,6 +58,7 @@ API_KEY=""
 DO_NUKE=true
 INSTALL_OMNIROUTE=true
 INSTALL_AUTOUPDATE=true
+INSTALL_TOOLS=true
 NON_INTERACTIVE=false
 [[ "${ROXX_NONINTERACTIVE:-0}" == "1" ]] && NON_INTERACTIVE=true
 MODE_AUTOUPDATE=false
@@ -69,6 +73,7 @@ while [[ $# -gt 0 ]]; do
     --config-only)     CONFIG_ONLY=true ;;
     --no-nuke)         DO_NUKE=false ;;
     --no-omniroute)    INSTALL_OMNIROUTE=false ;;
+    --no-tools)        INSTALL_TOOLS=false ;;
     --no-autoupdate)   INSTALL_AUTOUPDATE=false ;;
     --no-self-update)  NO_SELF_UPDATE=true ;;
     --already-updated) ALREADY_UPDATED=true ;;
@@ -391,6 +396,74 @@ _need_node() {
 command -v curl &>/dev/null || { $SUDO apt-get install -y curl 2>/dev/null || die "curl required"; }
 _need_node
 log "curl  ✓  node $(node --version)  ✓  npm $(npm --version) ✓"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 1B — HUNT TOOLCHAIN (auto-download ALL requirements, never fatal)
+# ═══════════════════════════════════════════════════════════════════════════
+if $INSTALL_TOOLS; then
+step "STEP 1B — Hunt toolchain (auto-downloading all requirements)"
+
+  # System packages
+  SYS_PKGS="git tmux jq unzip zip python3 python3-pip nmap sqlmap"
+  $SUDO apt-get update -qq &>/dev/null || true
+  for p in $SYS_PKGS; do
+    command -v "$p" &>/dev/null || { $SUDO apt-get install -y "$p" &>/dev/null || warn "apt: $p failed (non-fatal)"; }
+  done
+  log "system packages ✓"
+
+  # Go toolchain
+  if ! command -v go &>/dev/null; then
+    $SUDO apt-get install -y golang-go &>/dev/null || warn "Install Go manually: https://go.dev (non-fatal)"
+  fi
+  export GOPATH="${GOPATH:-$HOME/go}"
+  export GOBIN="$GOPATH/bin"
+  export PATH="$PATH:$GOBIN:/usr/local/go/bin"
+  mkdir -p "$GOBIN"
+
+  # Go-based recon/attack tools — all downloaded in parallel
+  GO_TOOLS=(
+    "github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest"
+    "github.com/projectdiscovery/httpx/cmd/httpx@latest"
+    "github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest"
+    "github.com/projectdiscovery/katana/cmd/katana@latest"
+    "github.com/ffuf/ffuf/v2/cmd/ffuf@latest"
+    "github.com/hahwul/dalfox/v2/cmd/dalfox@latest"
+    "github.com/tomnomnom/waybackurls@latest"
+    "github.com/lc/gau/v2/cmd/gau@latest"
+    "github.com/tomnomnom/anew@latest"
+    "github.com/tomnomnom/gf@latest"
+    "github.com/tomnomnom/qsreplace@latest"
+    "github.com/PentestPad/subzy/cmd/subzy@latest"
+  )
+  for t in "${GO_TOOLS[@]}"; do
+    name="${t%%@*}"; name="${name##*/}"
+    command -v "$name" &>/dev/null && { log "go: $name already present ✓"; continue; }
+    ( go install "$t" &>/dev/null && log "go: downloaded+installed $name ✓" \
+        || warn "go install failed: $t (retry manually: go install $t)" ) &
+  done
+  wait
+
+  # gf patterns (xss, sqli, ssrf, ...) into ~/.gf
+  mkdir -p "$HOME/.gf"
+  if [[ ! -f "$HOME/.gf/xss.json" ]]; then
+    git clone --depth 1 https://github.com/1ndianl33t/Gf-Patterns "$HOME/.gf-patterns" &>/dev/null || true
+    if [[ -d "$HOME/.gf-patterns" ]]; then
+      cp "$HOME/.gf-patterns"/*.json "$HOME/.gf/" 2>/dev/null || true
+    else
+      for pat in xss sqli ssrf redirect lfi rce idor ssti; do
+        curl -fsSL "https://raw.githubusercontent.com/1ndianl33t/Gf-Patterns/master/$pat.json" -o "$HOME/.gf/$pat.json" 2>/dev/null || true
+      done
+    fi
+    log "gf patterns ✓"
+  fi
+
+  # nuclei templates
+  command -v nuclei &>/dev/null && nuclei -update-templates -silent &>/dev/null || true
+
+  log "toolchain ready — run 'roxx-heal' anytime to re-fix anything missing ✓"
+else
+  warn "--no-tools: skipping hunt toolchain downloads"
+fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 2 — INSTALL OPENCODE BINARY
@@ -737,6 +810,54 @@ if $INSTALL_OMNIROUTE && [[ -f "$SCRIPT_DIR/omniroute/setup-omniroute.sh" ]]; th
 else
   warn "OmniRoute setup skipped (--no-omniroute)"
 fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 11B — SESSION CLONE + AUTOSTART (clone this setup, open it every boot)
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 11B — Session clone + autostart (open every time)"
+
+SESSION_DIR="$HOME/roxx-opencode-setup"
+if [[ ! -d "$SESSION_DIR/.git" ]]; then
+  git clone --depth 1 "$GITHUB_URL" "$SESSION_DIR" &>/dev/null \
+    && log "session cloned → $SESSION_DIR ✓" \
+    || warn "session clone failed (offline?) — retry: git clone $GITHUB_URL $SESSION_DIR"
+else
+  git -C "$SESSION_DIR" pull --ff-only -q &>/dev/null || true
+  log "session clone up to date → $SESSION_DIR ✓"
+fi
+
+cp "$SCRIPT_DIR/session/open-session.sh" "$SCRIPTS_DIR/open-session.sh"
+chmod +x "$SCRIPTS_DIR/open-session.sh"
+log "open-session.sh → $SCRIPTS_DIR ✓"
+
+# 1) cron @reboot
+if command -v crontab &>/dev/null; then
+  ( crontab -l 2>/dev/null | grep -v "roxx-slave/scripts/open-session.sh"
+    echo "@reboot $HOME/.roxx-slave/scripts/open-session.sh" ) | crontab - 2>/dev/null \
+    && log "cron @reboot registered ✓" || true
+fi
+
+# 2) systemd user unit
+if command -v systemctl &>/dev/null && systemctl --user true &>/dev/null 2>&1; then
+  mkdir -p "$HOME/.config/systemd/user"
+  cp "$SCRIPT_DIR/session/roxx-opencode-session.service" "$HOME/.config/systemd/user/"
+  systemctl --user daemon-reload &>/dev/null
+  systemctl --user enable roxx-opencode-session.service &>/dev/null \
+    && log "systemd user unit roxx-opencode-session enabled ✓" || true
+fi
+
+# 3) shell hook — every interactive shell ensures the tmux session exists
+for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
+  if ! grep -q "roxx session autostart" "$RC" 2>/dev/null; then
+    printf '%s\n' \
+      '# ── roxx session autostart (open opencode session in tmux if missing) ──' \
+      'if [ -t 1 ] && command -v tmux &>/dev/null && [ -x "$HOME/.roxx-slave/scripts/open-session.sh" ]; then "$HOME/.roxx-slave/scripts/open-session.sh" &>/dev/null & fi' \
+      >> "$RC" 2>/dev/null && log "autostart hook → $RC ✓"
+  fi
+done
+
+log "session autostart registered: cron @reboot + systemd user + shell hook ✓"
+log "attach anytime:  tmux attach -t roxx"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 12 — API KEY FALLBACK (only if OmniRoute couldn't auto-provision one)

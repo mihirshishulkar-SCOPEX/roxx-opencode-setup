@@ -1,3 +1,16 @@
+## 🚀 ONE-COMMAND INSTALL — clone & arm in 60 seconds
+
+[![install](https://img.shields.io/badge/ONE--COMMAND_INSTALL-bash_install.sh-cc0000?style=for-the-badge&logo=gnubash)](https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup)
+
+```bash
+git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup && \
+  cd roxx-opencode-setup && bash install.sh --key sk-YOUR_OMNIROUTE_KEY
+```
+
+> Auto-downloads **everything**: OpenCode binary · OmniRoute gateway · full hunt toolchain (subfinder · httpx · nuclei · katana · ffuf · dalfox · sqlmap · gau · waybackurls · gf · qsreplace · subzy) · theme · skills + engine · brain · live dashboard · and a **session that auto-opens every boot** (tmux `roxx` + cron `@reboot` + systemd user unit).
+
+---
+
 <div align="center">
 
 ```
@@ -101,6 +114,13 @@ bash install.sh --no-omniroute
     └── dashboard/                      ← Per-target live hunt dashboard
         ├── start_dashboard.sh          ←   auto-picks port from 8911, serves live.html
         └── live.html                   ←   auto-refreshing hunt control page
+
+~/go/bin/ + $BIN_DIR/                   ← Hunt toolchain, ALL auto-downloaded
+    └── subfinder httpx nuclei katana ffuf dalfox waybackurls gau anew gf qsreplace subzy sqlmap ...
+
+~/roxx-opencode-setup/                  ← Persistent clone of this repo = "the session"
+└── autostart: tmux session `roxx` auto-opens on EVERY boot
+    (cron @reboot + systemd user unit + shell hook) — attach with: tmux attach -t roxx
 ```
 
 ---
@@ -141,6 +161,22 @@ cp skills/target-code-automation/engine.py \
 cp brain/*               ~/.roxx-slave/brain/
 mkdir -p ~/findings/dashboard
 cp dashboard/*           ~/findings/dashboard/
+```
+
+### 3b. Hunt toolchain (all auto-downloaded by `install.sh`; manual = go install)
+```bash
+export GOPATH="$HOME/go" GOBIN="$GOPATH/bin" PATH="$PATH:$GOBIN"
+go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest   # + httpx, nuclei, katana, ffuf, dalfox,
+go install github.com/tomnomnom/waybackurls@latest                          #   gau, anew, gf, qsreplace, subzy
+apt-get install -y git tmux jq sqlmap nmap python3-pip
+```
+
+### 3c. Session clone + autostart (open every boot)
+```bash
+git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup ~/roxx-opencode-setup
+mkdir -p ~/.roxx-slave/scripts && cp session/open-session.sh ~/.roxx-slave/scripts/ && chmod +x ~/.roxx-slave/scripts/open-session.sh
+( crontab -l 2>/dev/null; echo "@reboot $HOME/.roxx-slave/scripts/open-session.sh" ) | crontab -
+bash ~/.roxx-slave/scripts/open-session.sh     # starts tmux:roxx now; attach with: tmux attach -t roxx
 ```
 
 ### 4. Scripts
