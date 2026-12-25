@@ -263,18 +263,22 @@ Auto-loaded as instruction context into every OpenCode session:
 
 ---
 
-## 🎨 ROXX Theme — `roxx.json`
+## 🎨 ROXX ABYSS Theme — `themes/roxx.json`
 
-Blood red on pure black. Applied automatically on every `opencode` launch.
+Full 50-token OpenCode v1.19 ThemeJson (dark **ABYSS** palette + light **Blood Moon** palette) with crimson neon, ember orange, violet, gold and toxic-green syntax — plus TUI polish in `config/tui.json`: block blinking cursor, scroll acceleration, mouse, auto diff and auto theme. Applied automatically on every `opencode` launch.
 
-| Token | Hex |
-|---|---|
-| Primary | `#CC0000` |
-| Accent | `#FF0000` |
-| Background | `#0A0000` |
-| Text | `#FF3333` |
-| Success | `#00CC44` |
-| Warning | `#FF8800` |
+| Role | Dark | Light |
+|---|---|---|
+| Background / panel / element | `#060003` · `#100409` · `#1B0710` | `#FFF7F8` · `#FFEEF1` · `#FFE0E6` |
+| Primary (crimson neon) | `#FF2D45` | `#C8102E` |
+| Secondary (violet) | `#C084FC` | `#7C3AED` |
+| Accent (ember orange) | `#FF7A45` | `#C2410C` |
+| Text / muted | `#F6DDE3` · `#B27C8B` | `#2A0610` · `#7A3B4A` |
+| Success / warning / error | `#3DE08A` · `#FFB020` · `#FF3B4E` | `#047857` · `#B45309` · `#B91C1C` |
+| Borders (subtle → active) | `#360A16` → `#5A1526` → `#FF2D45` | `#F3D3D9` → `#E7B7C0` → `#C8102E` |
+| Syntax | keyword `#FF385C` · function `#FF8A5B` · string `#FFD166` · number `#FF6BD6` · type `#C084FC` | keyword `#C8102E` · function `#C2410C` · string `#9A6700` · number `#A21CAF` · type `#7C3AED` |
+| Markdown | heading `#FF4D63` · link `#FF7A45` · code `#FFD166` | heading `#B0102A` · link `#C2410C` · code `#9A6700` |
+| Diff | added `#3DE08A` · removed `#FF4D5E` | added `#047857` · removed `#B91C1C` |
 
 ---
 

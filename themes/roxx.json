@@ -1,13 +1,311 @@
 {
-  "primary":    "#CC0000",
-  "secondary":  "#FF3333",
-  "accent":     "#FF0000",
-  "error":      "#FF4444",
-  "warning":    "#FF8800",
-  "success":    "#00CC44",
-  "info":       "#CC3300",
-  "muted":      "#660000",
-  "background": "#0A0000",
-  "text":       "#FF3333",
-  "textMuted":  "#993333"
+  "$schema": "https://opencode.ai/theme.json",
+  "defs": {
+    "d_bg": "#060003",
+    "d_bgPanel": "#100409",
+    "d_bgElement": "#1B0710",
+    "d_bgMenu": "#12040B",
+    "d_border": "#5A1526",
+    "d_borderActive": "#FF2D45",
+    "d_borderSubtle": "#360A16",
+    "d_text": "#F6DDE3",
+    "d_textMuted": "#B27C8B",
+    "d_primary": "#FF2D45",
+    "d_secondary": "#C084FC",
+    "d_accent": "#FF7A45",
+    "d_error": "#FF3B4E",
+    "d_warning": "#FFB020",
+    "d_success": "#3DE08A",
+    "d_info": "#FF5C8A",
+    "d_diffAdded": "#3DE08A",
+    "d_diffRemoved": "#FF4D5E",
+    "d_diffContext": "#B27C8B",
+    "d_diffHunkHeader": "#C084FC",
+    "d_diffHighlightAdded": "#8CFFB8",
+    "d_diffHighlightRemoved": "#FF8C97",
+    "d_diffAddedBg": "#0C2A1A",
+    "d_diffRemovedBg": "#2E0A12",
+    "d_diffContextBg": "#14050C",
+    "d_diffLineNumber": "#8B5E6B",
+    "d_diffAddedLineNumberBg": "#0A2015",
+    "d_diffRemovedLineNumberBg": "#24070D",
+    "d_mdHeading": "#FF4D63",
+    "d_mdLink": "#FF7A45",
+    "d_mdLinkText": "#FFB020",
+    "d_mdCode": "#FFD166",
+    "d_mdBlockQuote": "#C084FC",
+    "d_mdEmph": "#FFB020",
+    "d_mdStrong": "#FF5C8A",
+    "d_mdHR": "#5A1526",
+    "d_mdListItem": "#FF2D45",
+    "d_mdListEnum": "#FF7A45",
+    "d_mdImage": "#FF2D45",
+    "d_mdImageText": "#FFB020",
+    "d_synComment": "#8B5E6B",
+    "d_synKeyword": "#FF385C",
+    "d_synFunction": "#FF8A5B",
+    "d_synVariable": "#F6DDE3",
+    "d_synString": "#FFD166",
+    "d_synNumber": "#FF6BD6",
+    "d_synType": "#C084FC",
+    "d_synOperator": "#FF5C8A",
+    "d_synPunctuation": "#B27C8B",
+    "d_selText": "#14010A",
+    "l_bg": "#FFF7F8",
+    "l_bgPanel": "#FFEEF1",
+    "l_bgElement": "#FFE0E6",
+    "l_bgMenu": "#FFF0F3",
+    "l_border": "#E7B7C0",
+    "l_borderActive": "#C8102E",
+    "l_borderSubtle": "#F3D3D9",
+    "l_text": "#2A0610",
+    "l_textMuted": "#7A3B4A",
+    "l_primary": "#C8102E",
+    "l_secondary": "#7C3AED",
+    "l_accent": "#C2410C",
+    "l_error": "#B91C1C",
+    "l_warning": "#B45309",
+    "l_success": "#047857",
+    "l_info": "#BE185D",
+    "l_diffAdded": "#047857",
+    "l_diffRemoved": "#B91C1C",
+    "l_diffContext": "#7A3B4A",
+    "l_diffHunkHeader": "#7C3AED",
+    "l_diffHighlightAdded": "#15803D",
+    "l_diffHighlightRemoved": "#DC2626",
+    "l_diffAddedBg": "#DDF5E8",
+    "l_diffRemovedBg": "#FBE0E3",
+    "l_diffContextBg": "#FFEEF1",
+    "l_diffLineNumber": "#9A6472",
+    "l_diffAddedLineNumberBg": "#CDEEDB",
+    "l_diffRemovedLineNumberBg": "#F5CDD2",
+    "l_mdHeading": "#B0102A",
+    "l_mdLink": "#C2410C",
+    "l_mdLinkText": "#9A6700",
+    "l_mdCode": "#9A6700",
+    "l_mdBlockQuote": "#7C3AED",
+    "l_mdEmph": "#9A6700",
+    "l_mdStrong": "#BE185D",
+    "l_mdHR": "#E7B7C0",
+    "l_mdListItem": "#C8102E",
+    "l_mdListEnum": "#C2410C",
+    "l_mdImage": "#C8102E",
+    "l_mdImageText": "#9A6700",
+    "l_synComment": "#8A5A66",
+    "l_synKeyword": "#C8102E",
+    "l_synFunction": "#C2410C",
+    "l_synVariable": "#2A0610",
+    "l_synString": "#9A6700",
+    "l_synNumber": "#A21CAF",
+    "l_synType": "#7C3AED",
+    "l_synOperator": "#BE185D",
+    "l_synPunctuation": "#7A3B4A",
+    "l_selText": "#FFFFFF"
+  },
+  "theme": {
+    "primary": {
+      "dark": "d_primary",
+      "light": "l_primary"
+    },
+    "secondary": {
+      "dark": "d_secondary",
+      "light": "l_secondary"
+    },
+    "accent": {
+      "dark": "d_accent",
+      "light": "l_accent"
+    },
+    "error": {
+      "dark": "d_error",
+      "light": "l_error"
+    },
+    "warning": {
+      "dark": "d_warning",
+      "light": "l_warning"
+    },
+    "success": {
+      "dark": "d_success",
+      "light": "l_success"
+    },
+    "info": {
+      "dark": "d_info",
+      "light": "l_info"
+    },
+    "text": {
+      "dark": "d_text",
+      "light": "l_text"
+    },
+    "textMuted": {
+      "dark": "d_textMuted",
+      "light": "l_textMuted"
+    },
+    "background": {
+      "dark": "d_bg",
+      "light": "l_bg"
+    },
+    "backgroundPanel": {
+      "dark": "d_bgPanel",
+      "light": "l_bgPanel"
+    },
+    "backgroundElement": {
+      "dark": "d_bgElement",
+      "light": "l_bgElement"
+    },
+    "border": {
+      "dark": "d_border",
+      "light": "l_border"
+    },
+    "borderActive": {
+      "dark": "d_borderActive",
+      "light": "l_borderActive"
+    },
+    "borderSubtle": {
+      "dark": "d_borderSubtle",
+      "light": "l_borderSubtle"
+    },
+    "diffAdded": {
+      "dark": "d_diffAdded",
+      "light": "l_diffAdded"
+    },
+    "diffRemoved": {
+      "dark": "d_diffRemoved",
+      "light": "l_diffRemoved"
+    },
+    "diffContext": {
+      "dark": "d_diffContext",
+      "light": "l_diffContext"
+    },
+    "diffHunkHeader": {
+      "dark": "d_diffHunkHeader",
+      "light": "l_diffHunkHeader"
+    },
+    "diffHighlightAdded": {
+      "dark": "d_diffHighlightAdded",
+      "light": "l_diffHighlightAdded"
+    },
+    "diffHighlightRemoved": {
+      "dark": "d_diffHighlightRemoved",
+      "light": "l_diffHighlightRemoved"
+    },
+    "diffAddedBg": {
+      "dark": "d_diffAddedBg",
+      "light": "l_diffAddedBg"
+    },
+    "diffRemovedBg": {
+      "dark": "d_diffRemovedBg",
+      "light": "l_diffRemovedBg"
+    },
+    "diffContextBg": {
+      "dark": "d_diffContextBg",
+      "light": "l_diffContextBg"
+    },
+    "diffLineNumber": {
+      "dark": "d_diffLineNumber",
+      "light": "l_diffLineNumber"
+    },
+    "diffAddedLineNumberBg": {
+      "dark": "d_diffAddedLineNumberBg",
+      "light": "l_diffAddedLineNumberBg"
+    },
+    "diffRemovedLineNumberBg": {
+      "dark": "d_diffRemovedLineNumberBg",
+      "light": "l_diffRemovedLineNumberBg"
+    },
+    "markdownText": {
+      "dark": "d_text",
+      "light": "l_text"
+    },
+    "markdownHeading": {
+      "dark": "d_mdHeading",
+      "light": "l_mdHeading"
+    },
+    "markdownLink": {
+      "dark": "d_mdLink",
+      "light": "l_mdLink"
+    },
+    "markdownLinkText": {
+      "dark": "d_mdLinkText",
+      "light": "l_mdLinkText"
+    },
+    "markdownCode": {
+      "dark": "d_mdCode",
+      "light": "l_mdCode"
+    },
+    "markdownBlockQuote": {
+      "dark": "d_mdBlockQuote",
+      "light": "l_mdBlockQuote"
+    },
+    "markdownEmph": {
+      "dark": "d_mdEmph",
+      "light": "l_mdEmph"
+    },
+    "markdownStrong": {
+      "dark": "d_mdStrong",
+      "light": "l_mdStrong"
+    },
+    "markdownHorizontalRule": {
+      "dark": "d_mdHR",
+      "light": "l_mdHR"
+    },
+    "markdownListItem": {
+      "dark": "d_mdListItem",
+      "light": "l_mdListItem"
+    },
+    "markdownListEnumeration": {
+      "dark": "d_mdListEnum",
+      "light": "l_mdListEnum"
+    },
+    "markdownImage": {
+      "dark": "d_mdImage",
+      "light": "l_mdImage"
+    },
+    "markdownImageText": {
+      "dark": "d_mdImageText",
+      "light": "l_mdImageText"
+    },
+    "markdownCodeBlock": {
+      "dark": "d_text",
+      "light": "l_text"
+    },
+    "syntaxComment": {
+      "dark": "d_synComment",
+      "light": "l_synComment"
+    },
+    "syntaxKeyword": {
+      "dark": "d_synKeyword",
+      "light": "l_synKeyword"
+    },
+    "syntaxFunction": {
+      "dark": "d_synFunction",
+      "light": "l_synFunction"
+    },
+    "syntaxVariable": {
+      "dark": "d_synVariable",
+      "light": "l_synVariable"
+    },
+    "syntaxString": {
+      "dark": "d_synString",
+      "light": "l_synString"
+    },
+    "syntaxNumber": {
+      "dark": "d_synNumber",
+      "light": "l_synNumber"
+    },
+    "syntaxType": {
+      "dark": "d_synType",
+      "light": "l_synType"
+    },
+    "syntaxOperator": {
+      "dark": "d_synOperator",
+      "light": "l_synOperator"
+    },
+    "syntaxPunctuation": {
+      "dark": "d_synPunctuation",
+      "light": "l_synPunctuation"
+    },
+    "selectedListItemText": {
+      "dark": "d_selText",
+      "light": "l_selText"
+    }
+  }
 }

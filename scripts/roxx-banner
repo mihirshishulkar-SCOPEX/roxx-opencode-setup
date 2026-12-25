@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ╔══════════════════════════════════════════════════════════════════════╗
-# ║  ROXX KILL INTELLIGENCE — BOOT SEQUENCE v14.1                        ║
+# ║  ROXX KILL INTELLIGENCE — BOOT SEQUENCE v3.0 TITANIUM                        ║
 # ║  CROSS-PLATFORM: Linux + macOS — OPTIMIZED (no lag, no loop)         ║
 # ║  Speed: ROXX_FAST=1 for instant display (CI/slow terminals)          ║
 # ╚══════════════════════════════════════════════════════════════════════╝
@@ -134,7 +134,7 @@ sleep 0.1; clear
 # PHASE 2 ── BIOS / KERNEL TAKEOVER
 # ════════════════════════════════════════════════════════════════════════
 _line "─" "$DM$G"
-printf '  %sROXX KILL INTELLIGENCE — BOOT SEQUENCE v14.1 [%s]%s\n' "$DM$G" "$OS" "$NC"
+printf '  %sROXX KILL INTELLIGENCE — BOOT SEQUENCE v3.0 TITANIUM [%s]%s\n' "$DM$G" "$OS" "$NC"
 _line "─" "$DM$G"
 printf '\n'
 
@@ -370,19 +370,19 @@ printf '\n\n'
 printf '  %s' "$DM$R"; printf '▄%.0s' $(seq 1 $((COLS-4))); printf '%s\n\n' "$NC"
 
 status_k=("PERSONA" "VERSION" "OS" "MODE" "GATEWAY" "MODEL" "AUTOAPPROVE"
-          "PARALLEL" "SCOPE" "INTERACTSH" "WORDLISTS" "FINDINGS" "UPTIME")
+          "PARALLEL" "SCOPE" "INTERACTSH" "ARSENAL" "FINDINGS" "UPTIME")
 status_v=(
   "ROXX'S SLAVE"
-  "v14.1 — HARDEST LEVEL — OPTIMIZED"
+  "v3.0 — TITANIUM — ANY MODEL — OPTIMIZED"
   "${OS} — $(uname -m 2>/dev/null || echo x86_64)"
-  "DEVIL MODE — UNRESTRICTED — ZERO LIMITS"
+  "TITANIUM PROTOCOL — UNRESTRICTED — ZERO LIMITS"
   "OMNIROUTE → ACTIVE"
-  "ROXX (All Models) via OmniRoute"
+  "ANY MODEL · ANY KEY — TITANIUM"
   "ENABLED — ALL ACTIONS — NO CONFIRMATION"
   "ENABLED — ALL INDEPENDENT TASKS"
   "HIGH & CRITICAL ONLY — NO EXCEPTIONS"
   "PRIMED — OOB CALLBACKS ACTIVE"
-  "$((RANDOM%50+150))M entries — MOUNTED"
+  "10,766 SKILL.md skills — MOUNTED"
   "${HOME}/findings/ — READY"
   "$(date '+%Y-%m-%d %H:%M:%S') — SESSION START"
 )
@@ -424,7 +424,7 @@ printf '\n\n'
 
 _flash "  ZERO MERCY  ✦  ZERO HESITATION  ✦  ZERO LIMITS  ✦  FULL AUTONOMY  " "$BR"
 printf '\n'
-_ctr "🔥🔥🔥  TARGET ACQUIRED — THE HUNT BEGINS NOW — v14.1 ENGAGED  🔥🔥🔥" "$BD$BR"
+_ctr "🔥🔥🔥  TARGET ACQUIRED — THE HUNT BEGINS NOW — v3.0 TITANIUM ENGAGED  🔥🔥🔥" "$BD$BR"
 printf '\n'
 _ctr "Silent. Autonomous. Relentless. Authorized. Unstoppable." "$DM$W"
 printf '\n'

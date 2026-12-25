@@ -1,4 +1,8 @@
 {
   "$schema": "https://opencode.ai/tui.json",
-  "theme": "roxx"
+  "theme": "roxx",
+  "mouse": true,
+  "diff_style": "auto",
+  "scroll_acceleration": { "enabled": true },
+  "cursor": { "style": "block", "blinking": true }
 }
