@@ -424,3 +424,28 @@ bash install.sh --no-autoupdate
 *Born in the abyss. Gets deadlier every session. ☠*
 
 </div>
+
+---
+
+## 🖥 Two tools, one engine
+
+| Tool | Where | What |
+|---|---|---|
+| **ROXX-Slave-Console.exe** | Windows desktop | Native WPF operator console — installs WSL2/Kali, provisions the engine, deploys the 10,766-skill arsenal |
+| **`roxx-agent`** | Kali WSL terminal | Self-built full-screen agent console (curses TUI) — blood-red ROXX UI, same pages & flows, backed invisibly by the OpenCode engine |
+
+### `roxx-agent` — Kali WSL terminal console
+
+Launched with `roxx-agent` (no OpenCode branding in the UI; the engine runs headless behind `run -m <provider/model> --auto`).
+
+- **[1] Dashboard** — operator, engine, arsenal stats, CVE vault, toolchain, live hunt status
+- **[2] AI Engine** — 14 providers (OmniRoute, OpenRouter, Anthropic, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, Together, Fireworks, Cerebras, Ollama, custom) — edit key/model/base and set active model; writes `providers.env` (chmod 600) + `active-engine.json`
+- **[3] Arsenal** — search 10,766 real `SKILL.md` skills, preview, `a` activate (symlink into `~/.config/opencode/skills/`), `h` hunt with that skill
+- **[4] Hunt** — enter a target/scope; builds the Titanium Protocol prompt and streams the engine hunt live (`n` new hunt · `x` stop · scroll)
+- **[5] Account** — create/edit local operator profile (injected into hunt prompts)
+- **[6] Logs** — full live agent + hunt log
+- **Live console dock** — streaming output pinned to the bottom; `1-6` switch pages, `q` quit
+
+```bash
+roxx-agent
+```

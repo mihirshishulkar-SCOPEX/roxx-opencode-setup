@@ -24,6 +24,7 @@
 #   ├── target-code-automation skill     → ~/.config/opencode/skills/ (SKILL.md + engine.py)
 #   ├── ROXX Arsenal (10,766 SKILL.md skills) → ~/.roxx-slave/arsenal/ + roxx-arsenal CLI
 #   ├── Titanium Protocol (any model)    → ~/.roxx-slave/brain/TITANIUM_PROTOCOL.md
+#   ├── roxx-agent (Kali WSL TUI console) → ~/.local/bin/roxx-agent (backed by OpenCode)
 #   ├── plugin deps (@opencode-ai/plugin)→ ~/.config/opencode/node_modules/
 #   ├── omniroute gateway + bridge/pm2   → ~/.omniroute/ + omniroute-bridge + roxx-start
 #   ├── release autoupdater              → ~/.roxx-slave/repo/install.sh --autoupdate (cron + systemd + roxx-update)
@@ -583,6 +584,15 @@ else
   warn "arsenal/ missing from repo — skipping 10k skill library"
 fi
 
+# ROXX AGENT — self-branded Kali WSL terminal operator console (backed by OpenCode engine)
+if [[ -f "$SCRIPT_DIR/agent/roxx-agent.py" ]]; then
+  mkdir -p "$SLAVE_DIR/agent" "$HOME/.local/bin"
+  cp -f "$SCRIPT_DIR/agent/roxx-agent.py" "$SLAVE_DIR/agent/roxx-agent.py"
+  cp -f "$SCRIPT_DIR/agent/roxx-agent.py" "$HOME/.local/bin/roxx-agent"
+  chmod +x "$HOME/.local/bin/roxx-agent" "$SLAVE_DIR/agent/roxx-agent.py"
+  log "roxx-agent Kali WSL console installed → ~/.local/bin/roxx-agent ✓"
+fi
+
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 7 — BRAIN INSTRUCTIONS
 # ═══════════════════════════════════════════════════════════════════════════
@@ -676,6 +686,7 @@ alias roxx-update='bash \$HOME/.roxx-slave/repo/install.sh --autoupdate'
 alias roxx-arsenal='\$HOME/.local/bin/roxx-arsenal'
 alias roxx-evolve='\$HOME/.local/bin/roxx-evolve'
 alias roxx-cve='\$HOME/.local/bin/roxx-cve'
+alias roxx-agent='\$HOME/.local/bin/roxx-agent'
 export PATH=\"\$PATH:\$HOME/.local/bin:\$HOME/go/bin:/usr/local/go/bin:/root/go/bin\"
 export OPENCODE_THEME=roxx
 # ──────────────────────────────────────────────────────────────────────"
@@ -1046,6 +1057,7 @@ log "Theme             → $OC_CONFIG/themes/roxx.json"
 log "Skills            → $OC_CONFIG/skills/"
 log "Arsenal           → $SLAVE_DIR/arsenal/ (10,000+ real SKILL.md skills)"
 log "Titanium Protocol → $BRAIN_DIR/TITANIUM_PROTOCOL.md (any model)"
+log "roxx-agent        → ~/.local/bin/roxx-agent (Kali WSL terminal console)"
 log "Brain             → $BRAIN_DIR/"
 log "Hunt engine       → $SCRIPTS_DIR/hunt.sh"
 log "Healer            → $SCRIPTS_DIR/roxx-healer.sh"
