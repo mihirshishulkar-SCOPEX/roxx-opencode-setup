@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""roxx-ascii-bg — reconstruct the reference image as terminal ASCII art.
+
+Modes:
+  roxx-ascii-bg            colored half-block art (pixel-faithful, truecolor)
+  roxx-ascii-bg --chars    classic character art (colored glyphs by luminance)
+  roxx-ascii-bg --mono     classic character art in ROXX blood-red gradient
+Options: --fit (default) · --cols N · --clear · --img PATH
+"""
+import os, sys, shutil
+
+def find_img(explicit=None):
+    cands = [explicit, os.environ.get("ROXX_ASCII_IMG"),
+             os.path.expanduser("~/.roxx-slave/assets/roxx-ref.jpg"),
+             "/usr/share/roxx/roxx-ref.jpg",
+             os.path.expanduser("~/.local/share/roxx/roxx-ref.jpg"),
+             "/tmp/opencode/ref-bg.jpg"]
+    for c in cands:
+        if c and os.path.exists(c):
+            return c
+    return None
+
+def main():
+    args = sys.argv[1:]
+    chars = "--chars" in args or "-c" in args
+    mono = "--mono" in args
+    clear = "--clear" in args
+    cols_arg = None
+    img_arg = None
+    i = 0
+    while i < len(args):
+        if args[i] == "--cols" and i + 1 < len(args):
+            try: cols_arg = int(args[i+1])
+            except Exception: pass
+            i += 2; continue
+        if args[i] == "--img" and i + 1 < len(args):
+            img_arg = args[i+1]; i += 2; continue
+        i += 1
+    path = find_img(img_arg)
+    if not path:
+        print("roxx-ascii-bg: reference image not found (set ROXX_ASCII_IMG)", file=sys.stderr)
+        return 1
+    try:
+        from PIL import Image
+    except Exception:
+        print("roxx-ascii-bg: Pillow not installed (apt install python3-pil)", file=sys.stderr)
+        return 1
+    ts = shutil.get_terminal_size((140, 42))
+    tcols, trows = ts.columns, ts.lines
+    if tcols < 50 or trows < 12:
+        return 0
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    ratio = h / w
+    max_cols = min(tcols - 1, 170)
+    if cols_arg:
+        max_cols = min(cols_arg, tcols - 1)
+    max_rows = max(8, trows - 3)
+
+    out = []
+    if chars:
+        # classic character art: cell aspect ~0.5 (chars taller than wide)
+        cols = min(max_cols, 150)
+        rows = max(4, int(cols * ratio * 0.5))
+        if rows > max_rows:
+            rows = max_rows
+            cols = max(20, int(rows / (ratio * 0.5)))
+        small = im.resize((cols, rows), Image.LANCZOS)
+        px = small.load()
+        ramp = " .:-=+*#%@"
+        red = (255, 45, 69)
+        for y in range(rows):
+            line = []
+            for x in range(cols):
+                r, g, b = px[x, y]
+                lum = 0.299 * r + 0.587 * g + 0.114 * b
+                ch = ramp[min(len(ramp) - 1, int((lum / 255.0) ** 0.85 * len(ramp)))]
+                if ch == " ":
+                    line.append(" ")
+                elif mono:
+                    f = 0.35 + 0.65 * (lum / 255.0)
+                    line.append(f"\x1b[38;2;{int(red[0]*f)};{int(red[1]*f)};{int(red[2]*f)}m{ch}")
+                else:
+                    line.append(f"\x1b[38;2;{r};{g};{b}m{ch}")
+            out.append("".join(line) + "\x1b[0m")
+    else:
+        # pixel-faithful half-block art: 1 char = 2 vertical pixels, square pixels
+        cols = max_cols
+        pxs = int(round(cols * ratio))
+        lines = (pxs + 1) // 2
+        if lines > max_rows:
+            lines = max_rows
+            pxs = lines * 2
+            cols = max(20, int(round(pxs / ratio)))
+        pxs = lines * 2
+        small = im.resize((cols, pxs), Image.LANCZOS)
+        px = small.load()
+        for y in range(0, pxs, 2):
+            line = []
+            for x in range(cols):
+                r1, g1, b1 = px[x, y]
+                r2, g2, b2 = px[x, y + 1]
+                line.append(f"\x1b[38;2;{r1};{g1};{b1}m\x1b[48;2;{r2};{g2};{b2}m\u2580")
+            out.append("".join(line) + "\x1b[0m")
+    try:
+        if clear:
+            sys.stdout.write("\x1b[2J\x1b[H")
+        sys.stdout.write("\n".join(out) + "\n\x1b[0m")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        try:
+            sys.stdout.close()
+        except Exception:
+            pass
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

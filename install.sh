@@ -592,6 +592,14 @@ if [[ -f "$SCRIPT_DIR/agent/roxx-agent.py" ]]; then
   chmod +x "$HOME/.local/bin/roxx-agent" "$SLAVE_DIR/agent/roxx-agent.py"
   log "roxx-agent Kali WSL console installed → ~/.local/bin/roxx-agent ✓"
 fi
+# ROXX ASCII wallpaper — exact reference image reconstructed as terminal ASCII art
+if [[ -f "$SCRIPT_DIR/scripts/roxx-ascii-bg" ]]; then
+  cp -f "$SCRIPT_DIR/scripts/roxx-ascii-bg" "$HOME/.local/bin/roxx-ascii-bg"
+  chmod +x "$HOME/.local/bin/roxx-ascii-bg"
+  mkdir -p "$HOME/.roxx-slave/assets"
+  [[ -f "$SCRIPT_DIR/assets/roxx-ref.jpg" ]] && cp -f "$SCRIPT_DIR/assets/roxx-ref.jpg" "$HOME/.roxx-slave/assets/roxx-ref.jpg"
+  log "roxx-ascii-bg ASCII wallpaper installed ✓"
+fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 7 — BRAIN INSTRUCTIONS
@@ -687,6 +695,8 @@ alias roxx-arsenal='\$HOME/.local/bin/roxx-arsenal'
 alias roxx-evolve='\$HOME/.local/bin/roxx-evolve'
 alias roxx-cve='\$HOME/.local/bin/roxx-cve'
 alias roxx-agent='\$HOME/.local/bin/roxx-agent'
+alias bg='clear; \$HOME/.local/bin/roxx-ascii-bg --fit'
+alias bg-chars='clear; \$HOME/.local/bin/roxx-ascii-bg --chars --fit'
 export PATH=\"\$PATH:\$HOME/.local/bin:\$HOME/go/bin:/usr/local/go/bin:/root/go/bin\"
 export OPENCODE_THEME=roxx
 # ──────────────────────────────────────────────────────────────────────"
