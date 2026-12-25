@@ -22,6 +22,8 @@
 #   ├── opencode config                  → ~/.config/opencode/opencode.jsonc
 #   ├── ROXX theme                       → ~/.config/opencode/themes/roxx.json
 #   ├── target-code-automation skill     → ~/.config/opencode/skills/ (SKILL.md + engine.py)
+#   ├── ROXX Arsenal (10,766 SKILL.md skills) → ~/.roxx-slave/arsenal/ + roxx-arsenal CLI
+#   ├── Titanium Protocol (any model)    → ~/.roxx-slave/brain/TITANIUM_PROTOCOL.md
 #   ├── plugin deps (@opencode-ai/plugin)→ ~/.config/opencode/node_modules/
 #   ├── omniroute gateway + bridge/pm2   → ~/.omniroute/ + omniroute-bridge + roxx-start
 #   ├── release autoupdater              → ~/.roxx-slave/repo/install.sh --autoupdate (cron + systemd + roxx-update)
@@ -515,11 +517,11 @@ log "tui.json + package.json ✓"
 
 # Inject API key into main config
 if [[ -n "$API_KEY" ]]; then
-  sed "s/YOUR_OMNIROUTE_API_KEY/${API_KEY}/" \
+  sed -e "s/YOUR_OMNIROUTE_API_KEY/${API_KEY}/" -e "s|/home/roxx|$HOME|g" \
     "$SCRIPT_DIR/config/opencode.jsonc" > "$OC_CONFIG/opencode.jsonc"
   log "opencode.jsonc deployed + API key injected ✓"
 else
-  cp "$SCRIPT_DIR/config/opencode.jsonc" "$OC_CONFIG/opencode.jsonc"
+  sed "s|/home/roxx|$HOME|g" "$SCRIPT_DIR/config/opencode.jsonc" > "$OC_CONFIG/opencode.jsonc"
   log "opencode.jsonc deployed ✓"
 fi
 
@@ -541,6 +543,46 @@ cp "$SCRIPT_DIR/skills/target-code-automation/engine.py" \
 chmod +x "$OC_CONFIG/skills/target-code-automation/engine.py"
 log "target-code-automation skill (SKILL.md + engine.py) deployed ✓"
 
+# ROXX Arsenal — 10,000+ real SKILL.md skills + any-model Titanium Protocol
+ARSENAL_DIR="$SLAVE_DIR/arsenal"
+if [[ -d "$SCRIPT_DIR/arsenal" ]]; then
+  mkdir -p "$ARSENAL_DIR/skills" "$HOME/.local/bin" "$OC_CONFIG/skills"
+  cp -a "$SCRIPT_DIR/arsenal/skills/." "$ARSENAL_DIR/skills/" 2>/dev/null || true
+  cp -f "$SCRIPT_DIR/arsenal/PROTOCOL.md" "$ARSENAL_DIR/PROTOCOL.md" 2>/dev/null || true
+  cp -f "$SCRIPT_DIR/arsenal/README.md"   "$ARSENAL_DIR/README.md"  2>/dev/null || true
+  python3 - "$SCRIPT_DIR/arsenal/manifest.json" "$ARSENAL_DIR/manifest.json" <<'PYMERGE'
+import json, os, sys
+src, dst = sys.argv[1], sys.argv[2]
+repo = json.load(open(src, encoding="utf-8"))
+if os.path.exists(dst):
+    try:
+        cur = json.load(open(dst, encoding="utf-8"))
+    except Exception:
+        cur = {"entries": []}
+    have = {e.get("id") for e in repo.get("entries", [])}
+    extra = [e for e in cur.get("entries", []) if e.get("id") not in have and os.path.exists(os.path.join(os.path.dirname(dst), e.get("file", "")))]
+    if extra:
+        repo["entries"].extend(extra)
+        repo["total"] = len(repo["entries"])
+        c = repo.get("counts", {})
+        for e in extra:
+            k = e.get("category", "cve")
+            c[k] = c.get(k, 0) + 1
+        repo["counts"] = c
+json.dump(repo, open(dst, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+PYMERGE
+  cp -f "$SCRIPT_DIR/scripts/roxx-arsenal" "$HOME/.local/bin/roxx-arsenal" && chmod +x "$HOME/.local/bin/roxx-arsenal"
+  cp -f "$SCRIPT_DIR/scripts/roxx-evolve"  "$HOME/.local/bin/roxx-evolve"  && chmod +x "$HOME/.local/bin/roxx-evolve"
+  cp -f "$SCRIPT_DIR/scripts/roxx-cve"     "$HOME/.local/bin/roxx-cve"     && chmod +x "$HOME/.local/bin/roxx-cve"
+  for _s in titanium-hunt-protocol roxx-arsenal-navigator; do
+    mkdir -p "$OC_CONFIG/skills/$_s"
+    cp -f "$ARSENAL_DIR/skills/$_s/SKILL.md" "$OC_CONFIG/skills/$_s/SKILL.md"
+  done
+  log "ROXX Arsenal (10,000+ real SKILL.md skills) + Titanium Protocol + CLIs deployed ✓"
+else
+  warn "arsenal/ missing from repo — skipping 10k skill library"
+fi
+
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 7 — BRAIN INSTRUCTIONS
 # ═══════════════════════════════════════════════════════════════════════════
@@ -550,7 +592,8 @@ cp "$SCRIPT_DIR/brain/OC.md"           "$BRAIN_DIR/OC.md"
 cp "$SCRIPT_DIR/brain/CLAUDE.md"       "$BRAIN_DIR/CLAUDE.md"
 cp "$SCRIPT_DIR/brain/CLAUDE1.md"      "$BRAIN_DIR/CLAUDE1.md"
 cp "$SCRIPT_DIR/brain/MASTER_PROMPT.md" "$BRAIN_DIR/MASTER_PROMPT.md"
-log "5 brain files deployed to $BRAIN_DIR ✓"
+cp "$SCRIPT_DIR/brain/TITANIUM_PROTOCOL.md" "$BRAIN_DIR/TITANIUM_PROTOCOL.md"
+log "6 brain files (incl. Titanium Protocol) deployed to $BRAIN_DIR ✓"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 8 — SCRIPTS (banner, healer, hunt engine)
@@ -630,6 +673,9 @@ alias hunt='bash \$HOME/.roxx-slave/scripts/hunt.sh'
 alias roxx-heal='bash \$HOME/.roxx-slave/scripts/roxx-healer.sh'
 alias roxx-banner='bash \$HOME/.roxx-slave/scripts/roxx-banner'
 alias roxx-update='bash \$HOME/.roxx-slave/repo/install.sh --autoupdate'
+alias roxx-arsenal='\$HOME/.local/bin/roxx-arsenal'
+alias roxx-evolve='\$HOME/.local/bin/roxx-evolve'
+alias roxx-cve='\$HOME/.local/bin/roxx-cve'
 export PATH=\"\$PATH:\$HOME/.local/bin:\$HOME/go/bin:/usr/local/go/bin:/root/go/bin\"
 export OPENCODE_THEME=roxx
 # ──────────────────────────────────────────────────────────────────────"
@@ -998,6 +1044,8 @@ printf "${BR}╚═════════════════════�
 log "OpenCode config   → $OC_CONFIG/opencode.jsonc"
 log "Theme             → $OC_CONFIG/themes/roxx.json"
 log "Skills            → $OC_CONFIG/skills/"
+log "Arsenal           → $SLAVE_DIR/arsenal/ (10,000+ real SKILL.md skills)"
+log "Titanium Protocol → $BRAIN_DIR/TITANIUM_PROTOCOL.md (any model)"
 log "Brain             → $BRAIN_DIR/"
 log "Hunt engine       → $SCRIPTS_DIR/hunt.sh"
 log "Healer            → $SCRIPTS_DIR/roxx-healer.sh"

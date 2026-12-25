@@ -1,0 +1,92 @@
+---
+name: cwe-128-wrap-around-error
+description: "CWE-128 — Wrap-around Error. Use this skill when hunting or testing this weakness: detection steps, exploitation angles, payloads, bypasses and chaining to P1 impact."
+---
+
+# CWE-128 — Wrap-around Error
+
+**ID:** CWE-128  ·  **Category:** cwe  ·  **Tags:** cwe, base, wrap, around, error
+
+**Abstraction:** Base · **Status:** Incomplete · **Category:** CWE Weakness
+
+## What it is
+
+Wrap around errors occur whenever a value is incremented past the maximum value for its type and therefore wraps around to a very small, negative, or undefined value.
+
+## Where it shows up
+
+**Applicable platforms**
+
+- **LANGUAGE NAME** C · **LANGUAGE PREVALENCE** Often
+- **LANGUAGE NAME** C++ · **LANGUAGE PREVALENCE** Often
+
+**Background**
+
+- Due to how addition is performed by computers, if a primitive is incremented past the maximum value possible for its storage space, the system will not recognize this, and therefore increment each bit as if it still had extra space. Because of how negative numbers are represented in binary, primitives interpreted as signed may wrap to very large negative values.
+
+**Modes of introduction**
+
+- **PHASE** Implementation
+
+## Detection methods
+
+- **METHOD** Automated Static Analysis · **DESCRIPTION** Automated static analysis, commonly referred to as Static Application Security Testing (SAST), can find some instances of this weakness by analyzing source code (or binary/compiled code) without having to execute it. Typically, this is done by building a model of data flow and control flow, then searching for potentially-vulnerable patterns that connect sources (origins of input) with sinks (destinations where the data interacts with external components, a lower layer such as the OS, etc.) · **EFFECTIVENESS** High
+
+## Test checklist
+
+- [ ] Locate every entry point where untrusted input or state reaches this component.
+- [ ] Reproduce the weakness with the smallest non-destructive payload and record request/response.
+- [ ] Confirm whether a server-side control (authn, authz, validation, encoding, quarantine) stops the attack.
+- [ ] Assess the real consequence (confidentiality, integrity, availability, privilege) before writing the report.
+- [ ] Compare with the matching OWASP/API/LLM skill in this arsenal for context-specific probes.
+
+## Impact & consequences
+
+- **SCOPE** Availability · **IMPACT** DoS: Crash, Exit, or Restart · **IMPACT** DoS: Resource Consumption (CPU) · **IMPACT** DoS: Resource Consumption (Memory) · **IMPACT** DoS: Instability · **NOTE** This weakness will generally lead to undefined behavior and therefore crashes. In the case of overflows involving loop index variables, the likelihood of infinite loops is also high.
+- **SCOPE** Integrity · **IMPACT** Modify Memory · **NOTE** If the value in question is important to data (as opposed to flow), simple data corruption has occurred. Also, if the wrap around results in other conditions such as buffer overflows, further memory corruption may occur.
+- **SCOPE** Confidentiality · **SCOPE** Availability · **SCOPE** Access Control · **IMPACT** Execute Unauthorized Code or Commands · **IMPACT** Bypass Protection Mechanism · **NOTE** This weakness can sometimes trigger buffer overflows which can be used to execute arbitrary code. This is usually outside the scope of a program's implicit security policy.
+
+## Remediation
+
+- PHASE
+- **DESCRIPTION** Requirements specification: The choice could be made to use a language that is not susceptible to these issues.
+- **PHASE** Architecture and Design · **DESCRIPTION** Provide clear upper and lower bounds on the scale of any protocols designed.
+- **PHASE** Implementation · **DESCRIPTION** Perform validation on all incremented variables to ensure that they remain within reasonable bounds.
+
+## Related
+
+**Related weaknesses:** NATURE:ChildOf:CWE ID:682:VIEW ID:1000:ORDINAL:Primary NATURE:CanPrecede:CWE ID:119:VIEW ID:1000 NATURE:PeerOf:CWE ID:190:VIEW ID:1000
+
+**Related attack patterns (CAPEC):** 92
+
+**Taxonomy mappings**
+
+- **TAXONOMY NAME** CLASP · **ENTRY NAME** Wrap-around error
+- **TAXONOMY NAME** CERT C Secure Coding · **ENTRY ID** MEM07-C · **ENTRY NAME** Ensure that the arguments to calloc(), when multiplied, can be represented as a size_t
+- **TAXONOMY NAME** Software Fault Patterns · **ENTRY ID** SFP1 · **ENTRY NAME** Glitch in computation
+- **TAXONOMY NAME** PLC Top 20 · **ENTRY ID** 4 · **ENTRY NAME** Use PLC flags as integrity checks
+
+## Notes
+
+::TYPE:Relationship:NOTE:The relationship between overflow and wrap-around needs to be examined more closely, since several entries (including CWE-190) are closely related.::
+
+
+
+## Rules of engagement
+- Use only against targets you are explicitly authorized to test.
+- Prove impact with the minimum necessary request; never retain or expose real user data.
+- Stop if you encounter PII/PHI or production damage; report through the program's disclosure channel.
+
+---
+
+## ⚡ Titanium Protocol — any model, elite execution
+Run this loop on every task, whatever model you are:
+1. **OBSERVE** — gather real evidence first (HTTP responses, code, tool output). Never assume.
+2. **HYPOTHESIZE** — list ≥3 attack paths; rank by reachable impact (P1 > P2 > P3) and take the highest.
+3. **PROBE** — test with the smallest non-destructive request/payload; vary encoding, vector and endpoint on failure.
+4. **VERIFY** — demand reproducible request+response evidence; self-critique for false positives before claiming anything.
+5. **CHAIN** — escalate every hit: info leak → IDOR/ATO/SSRF → mass PII / cash / RCE. P3 + P2 = P1.
+6. **ADAPT** — record what failed and why; switch technique or load another skill (`roxx-arsenal search <kw>`); never repeat the same failed probe unchanged.
+7. **REPORT** — impact first, CVSS, exact repro, raw evidence, fix. No evidence = not a finding.
+
+Behave like the strongest frontier model: exhaustive, precise, relentless, zero hallucination.

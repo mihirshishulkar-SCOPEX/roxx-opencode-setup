@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""roxx-cve — offline search over every CVE (ROXX CVE Vault, NVD data)."""
+import sys, os, json, lzma, glob
+
+VAULT = os.environ.get("ROXX_CVE_VAULT") or os.path.join(os.path.expanduser("~"), ".roxx-slave", "cve-vault")
+
+def files(years=None):
+    fs = sorted(glob.glob(os.path.join(VAULT, "vault", "*.ndjson.xz")))
+    if years:
+        fs = [f for f in fs if os.path.basename(f).split(".")[0] in years]
+    return fs
+
+def load(fn):
+    try:
+        with lzma.open(fn, "rt", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line: continue
+                try: yield json.loads(line)
+                except Exception: pass
+    except Exception:
+        return
+
+def main():
+    a = sys.argv[1:]
+    cmd = a[0] if a else "help"
+    args = a[1:]
+    limit = 25; sev = None; years = set(); cwe = None; terms = []
+    i = 0
+    while i < len(args):
+        x = args[i]
+        if x in ("--limit", "-n") and i + 1 < len(args): limit = int(args[i + 1]); i += 2; continue
+        if x in ("--sev", "--severity") and i + 1 < len(args): sev = args[i + 1].upper(); i += 2; continue
+        if x == "--year" and i + 1 < len(args):
+            v = args[i + 1].strip().rstrip("s") if args[i + 1].strip().endswith("s") and args[i + 1].strip()[:-1].isdigit() else args[i + 1].strip()
+            years.add(v); i += 2; continue
+        if x == "--cwe" and i + 1 < len(args): cwe = args[i + 1].upper(); i += 2; continue
+        terms.append(x.lower()); i += 1
+
+    meta = os.path.join(VAULT, "meta.json")
+    if cmd == "stats":
+        if os.path.exists(meta):
+            m = json.load(open(meta, encoding="utf-8"))
+            print(f"ROXX CVE VAULT — {m.get('total', 0):,} CVEs · {m.get('date_range', ['', ''])[0]} → {m.get('date_range', ['', ''])[1]}")
+            print("severity:", ", ".join(f"{k} {v:,}" for k, v in (m.get("by_severity") or {}).items()))
+            print("by year:", ", ".join(f"{k}:{v}" for k, v in (m.get("by_year") or {}).items()))
+        else:
+            print("Vault not installed. Run install-cve-vault.sh (downloads the release data into ~/.roxx-slave/cve-vault).")
+        return
+
+    if cmd == "search":
+        if not (terms or sev or years or cwe):
+            print("usage: roxx-cve search <terms...> [--sev CRITICAL|HIGH|MEDIUM|LOW] [--year 2025] [--cwe CWE-79] [--limit 25]"); return
+        if not files(): print("Vault not installed: run install-cve-vault.sh"); return
+        n = 0; total = 0
+        for fn in files(years):
+            for r in load(fn):
+                if sev and r.get("sev") != sev: continue
+                if cwe and cwe not in [c.upper() for c in r.get("cwe", [])]: continue
+                hay = (r.get("id", "") + " " + r.get("desc", "") + " " + " ".join(r.get("cwe", []))).lower()
+                if terms and not all(t in hay for t in terms): continue
+                total += 1
+                if n < limit:
+                    print(f"\033[91m{r['id']}\033[0m  {r.get('sev','?'):8s} {str(r.get('score','?')):>4s}  {','.join(r.get('cwe',[])[:2]):16s} {r.get('date','')}")
+                    print("   " + (r.get("desc", "")[:230]).replace("\n", " "))
+                    n += 1
+        print(f"\n{total} match(es)" + (f", showing {n}" if total > n else ""))
+    elif cmd in ("get", "show"):
+        if not terms: print("usage: roxx-cve get CVE-2021-44228"); return
+        want = terms[-1].upper()
+        for fn in files():
+            for r in load(fn):
+                if r.get("id", "").upper() == want:
+                    print(f"{r['id']}  |  {r.get('sev')}  |  CVSS {r.get('score')}  |  {r.get('date')}")
+                    print("CWE:", ", ".join(r.get("cwe", [])) or "-")
+                    print(); print(r.get("desc", "")); return
+        print("not found:", want)
+    elif cmd == "recent":
+        if not files(): print("Vault not installed: run install-cve-vault.sh"); return
+        buf = []
+        for fn in files():
+            for r in load(fn):
+                buf.append(r)
+                if len(buf) > limit: buf.pop(0)
+        for r in reversed(buf):
+            print(f"{r['id']}  {r.get('sev','?'):8s} {str(r.get('score','?')):>4s}  {r.get('date','')}  {r.get('desc','')[:150]}")
+    else:
+        print("ROXX CVE VAULT — every CVE, offline\n"
+              "  roxx-cve search <terms> [--sev X] [--year YYYY] [--cwe CWE-79] [--limit 25]\n"
+              "  roxx-cve get CVE-2021-44228\n"
+              "  roxx-cve recent [--limit 20]\n"
+              "  roxx-cve stats")
+
+if __name__ == "__main__":
+    main()

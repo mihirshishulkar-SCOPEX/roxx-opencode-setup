@@ -7,7 +7,7 @@ git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup && \
   cd roxx-opencode-setup && bash install.sh --key sk-YOUR_OMNIROUTE_KEY
 ```
 
-> Auto-downloads **everything**: OpenCode binary · OmniRoute gateway · full hunt toolchain (subfinder · httpx · nuclei · katana · ffuf · dalfox · sqlmap · gau · waybackurls · gf · qsreplace · subzy) · theme · skills + engine · brain · live dashboard · and a **session that auto-opens every boot** (tmux `roxx` + cron `@reboot` + systemd user unit).
+> Auto-downloads **everything**: OpenCode binary · OmniRoute gateway · full hunt toolchain (subfinder · httpx · nuclei · katana · ffuf · dalfox · sqlmap · gau · waybackurls · gf · qsreplace · subzy) · **ROXX Arsenal — 10,766 real `SKILL.md` skill folders** (10,000+ hunt skills incl. 9,500 CVE briefs) · **Titanium any-model hunt protocol** · `roxx-arsenal` / `roxx-cve` / `roxx-evolve` CLIs · theme · brain · live dashboard · and a **session that auto-opens every boot** (tmux `roxx` + cron `@reboot` + systemd user unit).
 
 ---
 
@@ -28,6 +28,9 @@ git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup && \
 ![OpenCode](https://img.shields.io/badge/OpenCode-v1.19+-red?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20WSL-black?style=flat-square)
 ![Auth](https://img.shields.io/badge/Auth-H1%20%7C%20Bugcrowd%20%7C%20Intigriti%20%7C%20Synack-cc0000?style=flat-square)
+![Arsenal](https://img.shields.io/badge/Arsenal-10%2C766%20real%20SKILL.md%20skills-cc0000?style=flat-square)
+![Protocol](https://img.shields.io/badge/Protocol-Titanium%20%C2%B7%20any%20model-cc0000?style=flat-square)
+![CVE Vault](https://img.shields.io/badge/CVE%20Vault-453%2C800%20CVEs-cc0000?style=flat-square)
 
 </div>
 
@@ -98,7 +101,12 @@ bash install.sh --no-omniroute
 │   ├── OC.md                           ← Session boot protocol (checks target, tools, resumes)
 │   ├── CLAUDE.md                       ← Claude Code project context
 │   ├── CLAUDE1.md                      ← Platform notes (H1/Bugcrowd/Intigriti rules)
-│   └── MASTER_PROMPT.md                ← 5-phase parallel recon → enum → attack → chain → report
+│   ├── MASTER_PROMPT.md                ← 5-phase parallel recon → enum → attack → chain → report
+│   └── TITANIUM_PROTOCOL.md            ← Any-model elite hunt loop (evidence-first, chain-to-P1)
+├── arsenal/                            ← 10,766 real Agent Skills (skills/<skill-name>/SKILL.md)
+│   ├── manifest.json                   ← every skill: name, id, category, tags, summary, file
+│   ├── PROTOCOL.md                     ← full Titanium Protocol
+│   └── skills/<skill-name>/SKILL.md    ← cve-* · cwe-* · wstg-* · owasp-* · payload-* · stack-* · workflow-* · titanium-hunt-protocol · roxx-arsenal-navigator
 └── scripts/
     ├── roxx-banner                     ← 14-phase boot animation (matrix rain → war cry)
     ├── roxx-healer.sh                  ← Mega auto-healer (fixes 14 failure classes)
@@ -107,6 +115,9 @@ bash install.sh --no-omniroute
 /usr/local/bin/ (or ~/.local/bin/)
 ├── opencode                            ← Interceptor: auto-loads banner + sets ROXX theme
 ├── roxx-start                          ← Tmux stack launcher (OmniRoute + Claude + OpenCode + Shell)
+├── roxx-arsenal                        ← search/show/activate the 10,766-skill arsenal
+├── roxx-evolve                         ← self-evolving CVE learner (CISA KEV + NVD → new SKILL.md)
+├── roxx-cve                            ← offline CVE vault search (453,800 CVEs)
 └── omniroute-bridge.sh                 ← WSL2 → Windows host socat bridge (:20128)
 
 ~/findings/                             ← Pre-created output directory
@@ -305,7 +316,39 @@ roxx-heal
 
 ---
 
-## 🎯 Skills
+## 🎯 Skills — 10,766 real `SKILL.md` skills (ROXX Arsenal)
+
+Every skill is a real Agent Skill folder named after what it is used for:
+`~/.roxx-slave/arsenal/skills/<skill-name>/SKILL.md` with YAML `name` + `description`,
+an evidence-first hunt checklist and the **Titanium Protocol** block.
+
+| Category | Count | What it's for |
+|---|--:|---|
+| `cve` | 9,500 | CVE hunt briefs (2020–2026 top CVSS from the 453,800-CVE vault) — `cve-2021-44228` |
+| `cwe` | 957 | Weakness skills — detection, exploitation, chaining — `cwe-79-...` |
+| `wstg` | 122 | OWASP WSTG test skills — `wstg-sess-01-...` |
+| `owasp-*` | 40 | Top 10 2021, API Top 10 2023, LLM Top 10, Mobile Top 10 |
+| `payload` | 36 | Payload playbooks (XSS, SQLi, SSTI, SSRF, Log4Shell, …) |
+| `stack` | 63 | Tech playbooks — `stack-wordpress`, `stack-aws`, `stack-angular`, … |
+| `workflow` | 46 | Autonomous hunt workflows — `workflow-recon-passive`, … |
+| `agent` | 2 | `titanium-hunt-protocol` + `roxx-arsenal-navigator` |
+
+```bash
+roxx-arsenal stats                      # 10,766 skills
+roxx-arsenal search wordpress sqli      # find matching SKILL.md skills
+roxx-arsenal show titanium-hunt-protocol
+roxx-arsenal show stack-wordpress
+roxx-arsenal activate titanium-hunt-protocol   # auto-load into OpenCode skills
+roxx-evolve                             # learn new CISA KEV + NVD CVEs as new SKILL.md skills
+roxx-cve search apache                  # all CVEs offline (vault optional: see roxx-windows-console repo)
+```
+
+### ⚡ Titanium Protocol — any model hunts like the strongest
+`~/.roxx-slave/brain/TITANIUM_PROTOCOL.md` is auto-loaded into every OpenCode session (config
+`instructions` + `system` prompt + the `titanium-hunt-protocol` skill). It is model-agnostic:
+OBSERVE → HYPOTHESIZE → PROBE → VERIFY → CHAIN → ADAPT → REPORT, with verification gates,
+self-critique, retry budgets and no-hallucination rules — so DeepSeek, Llama, Qwen, Gemini,
+GPT, Claude or a local Ollama model all operate like an elite frontier hunter, on any provider/key.
 
 ### `target-code-automation`
 Invoke in any OpenCode session with `/target-code-automation /path/to/target`:
@@ -332,6 +375,11 @@ opencode
 
 # Hunt a target
 hunt target.com
+
+# Query the 10,766-skill arsenal / learn new CVEs
+roxx-arsenal search wordpress
+roxx-arsenal show titanium-hunt-protocol
+roxx-evolve
 
 # Fix broken tools
 roxx-heal
