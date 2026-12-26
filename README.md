@@ -449,3 +449,12 @@ Launched with `roxx-agent` (no OpenCode branding in the UI; the engine runs head
 ```bash
 roxx-agent
 ```
+
+---
+
+## 📌 Project status — 92% complete (v1.0.1)
+
+- ✅ Windows Operator Console v1.0.1 (startup icon crash fixed) · Kali WSL `roxx-agent` TUI · 10,766 real `SKILL.md` skills · 453,800-CVE vault · `roxx-evolve` · Titanium any-model protocol.
+- 🔄 Last 8%: test matrix, CI, more payload playbooks, docs polish.
+- 🤝 **Collaborators wanted** — open an issue/PR or reach out on LinkedIn.
+
