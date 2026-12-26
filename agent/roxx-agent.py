@@ -39,6 +39,7 @@ SUB = "OPERATOR CONSOLE // KALI WSL"
 
 # name, env var, default model, default base, engine provider id, key required
 PROVIDERS = [
+    ("ROXX Free (managed)", "", "opencode/deepseek-v4.1-flash-free", "", "", False),
     ("OmniRoute Gateway", "OMNIROUTE_API_KEY", "ROXX", "", "omniroute", True),
     ("OpenRouter", "OPENROUTER_API_KEY", "anthropic/claude-sonnet-4.5", "", "openrouter", True),
     ("Anthropic", "ANTHROPIC_API_KEY", "claude-sonnet-4-5", "", "anthropic", True),
@@ -65,10 +66,10 @@ TITANIUM_FALLBACK = (
 )
 
 PALETTE_DARK = {
-    "bg": "#060003", "panel": "#100409", "element": "#1B0710",
-    "primary": "#FF2D45", "text": "#F6DDE3", "muted": "#B27C8B",
-    "accent": "#FF7A45", "success": "#3DE08A", "violet": "#C084FC",
-    "border": "#5A1526", "error": "#FF3B4E",
+    "bg": "#070A17", "panel": "#0E1730", "element": "#172142",
+    "primary": "#FF2D55", "text": "#F3F6FF", "muted": "#94A3C8",
+    "accent": "#FFB23E", "success": "#2EE6A6", "violet": "#A78BFA",
+    "border": "#2C3D6B", "error": "#FF5C7A",
 }
 FALLBACK = {
     "bg": curses.COLOR_BLACK, "panel": curses.COLOR_BLACK, "element": curses.COLOR_BLACK,
@@ -330,7 +331,7 @@ class App:
         if name and not backend:
             pres = PROVIDER_BY_NAME.get(name)
             if pres and model:
-                backend = f"{pres[4]}/{model}"
+                backend = f"{pres[4]}/{model}" if pres[4] else model
         if not backend:
             backend = self.config_default_model()
         return name, model, backend, base
@@ -397,10 +398,10 @@ class App:
         base = cur_base or defbase
         if name == "Custom OpenAI-compatible":
             base = cur_base or self.env.get("OPENAI_BASE_URL", "") or defbase
-        env_key_set = bool(self.env.get(envv) or os.environ.get(envv))
+        env_key_set = (not envv) or bool(self.env.get(envv) or os.environ.get(envv))
         return {"key": self.env.get(envv, ""), "has_key": env_key_set, "model": model,
                 "base": base, "active": (self.active or {}).get("provider") == name,
-                "backend": f"{pid}/{model}" if model else ""}
+                "backend": (f"{pid}/{model}" if pid else model) if model else ""}
 
     # ---------------------------------------------------------------- arsenal
     def load_manifest(self):
@@ -946,16 +947,24 @@ class UI:
 
     def engine_edit_modal(self, pres, ps):
         app = self.app
-        fields = [("API key", ps["key"], True), ("Model", ps["model"], False)]
-        if pres[0] in ("Ollama (local)", "Custom OpenAI-compatible"):
-            fields.append(("Base URL", ps["base"], False))
+        managed = (pres[1] == "")
+        if managed:
+            fields = [("Model (engine-managed, free — no key needed)", ps["model"], False)]
+        else:
+            fields = [("API key", ps["key"], True), ("Model", ps["model"], False)]
+            if pres[0] in ("Ollama (local)", "Custom OpenAI-compatible"):
+                fields.append(("Base URL", ps["base"], False))
         res = self.modal_input(f"AI ENGINE · {pres[0]}",
                                fields,
-                               note="Saved to ~/.roxx-slave/providers.env (chmod 600). Use [s] on the list to make this the active engine.")
+                               note="ROXX Free: opencode/deepseek-v4.1-flash-free · opencode/big-pickle · opencode/hy4-flash-free — auth handled by the engine, no API key." if managed else "Saved to ~/.roxx-slave/providers.env (chmod 600). Use [s] on the list to make this the active engine.")
         if res is None:
             return
-        key, model = res[0].strip(), res[1].strip()
-        base = res[2].strip() if len(res) > 2 else ""
+        if managed:
+            key, model, base = "", (res[0].strip() or pres[2]), ""
+            if "/" not in model: model = "opencode/" + model
+        else:
+            key, model = res[0].strip(), res[1].strip()
+            base = res[2].strip() if len(res) > 2 else ""
         app.env[pres[1]] = key
         if pres[0] == "Custom OpenAI-compatible":
             if key:
@@ -963,8 +972,9 @@ class UI:
             if base:
                 app.env["OPENAI_BASE_URL"] = base
         if (app.active or {}).get("provider") == pres[0] or not (app.active or {}).get("provider"):
-            app.active = {"provider": pres[0], "model": model or pres[2], "baseUrl": base,
-                          "backendModel": f"{pres[4]}/{model or pres[2]}",
+            m = model or pres[2]
+            app.active = {"provider": pres[0], "model": m, "baseUrl": base,
+                          "backendModel": (f"{pres[4]}/{m}" if pres[4] else m),
                           "envVar": pres[1], "updatedAt": datetime.now().isoformat(timespec="seconds")}
         else:
             # remember edited model/base for this provider in active only when set active
@@ -980,7 +990,7 @@ class UI:
         model = draft.get("model") or ps["model"] or pres[2]
         base = draft.get("base") or ps["base"] or ""
         app.active = {"provider": pres[0], "model": model, "baseUrl": base,
-                      "backendModel": f"{pres[4]}/{model}",
+                      "backendModel": (f"{pres[4]}/{model}" if pres[4] else model),
                       "envVar": pres[1], "updatedAt": datetime.now().isoformat(timespec="seconds")}
         app.save_engine()
         app.refresh()
