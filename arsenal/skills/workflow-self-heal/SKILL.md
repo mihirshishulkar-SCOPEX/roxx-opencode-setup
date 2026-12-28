@@ -14,7 +14,7 @@ Diagnose and repair the stack inside WSL.
 1. Run roxx-heal (paths, package managers, Go/Node, opencode binary, permissions)
 2. Check ~/.roxx-slave/heal.log for what was fixed
 3. Verify: opencode --version, subfinder -version, nuclei -version
-4. If OmniRoute is down: restart service / check port 20128
+4. If OpenCode fails to start: run roxx-heal and verify opencode --version
 5. Re-run installer with --config-only to restore config/skills non-destructively
 
 ## Output
