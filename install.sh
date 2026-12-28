@@ -595,10 +595,17 @@ step "STEP 1B — Hunt toolchain (auto-downloading all requirements)"
   if ! command -v go &>/dev/null; then
     apt_install_safe golang-go || warn "Install Go manually: https://go.dev (non-fatal)"
   fi
+  # Self-heal a root-owned/inherited GOPATH when running as a normal user
+  if [[ "$HOME" != "/root" && "${GOPATH:-}" == /root* ]]; then
+    export GOPATH="$HOME/go"
+  fi
   export GOPATH="${GOPATH:-$HOME/go}"
+  if ! mkdir -p "$GOPATH/bin" 2>/dev/null; then
+    export GOPATH="$HOME/go"
+    mkdir -p "$GOPATH/bin"
+  fi
   export GOBIN="$GOPATH/bin"
   export PATH="$PATH:$GOBIN:/usr/local/go/bin"
-  mkdir -p "$GOBIN"
 
   # Go-based recon/attack tools — all downloaded in parallel
   GO_TOOLS=(
