@@ -415,7 +415,7 @@ an evidence-first hunt checklist and the **Titanium Protocol** block.
 
 | Category | Count | What it's for |
 |---|--:|---|
-| `cve` | 9,500 | CVE hunt briefs (2020–2026 top CVSS from the 453,800-CVE vault) — `cve-2021-44228` |
+| `cve` | 48,734 | Full CVE hunt briefs from the 453,800-CVE vault (all high-signal CVEs) — `cve-2021-44228` |
 | `cwe` | 957 | Weakness skills — detection, exploitation, chaining — `cwe-79-...` |
 | `wstg` | 122 | OWASP WSTG test skills — `wstg-sess-01-...` |
 | `owasp-*` | 40 | Top 10 2021, API Top 10 2023, LLM Top 10, Mobile Top 10 |
