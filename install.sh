@@ -197,6 +197,34 @@ fetch_retry() {
   local url="$1" out="$2" mt="${3:-45}"
   retry curl -fsSL --max-time "$mt" "$url" -o "$out"
 }
+preflight_fix_ownership() {
+  # Auto-solve permission errors on pre-existing ROXX paths (e.g. old root-owned install)
+  [[ $IS_ROOT -eq 1 || -z "$SUDO" ]] && return 0
+  local _paths=(
+    "$OC_CONFIG" "$SLAVE_DIR" "$BRAIN_DIR" "$SCRIPTS_DIR" "$FINDINGS_DIR" "$AGENTS_DIR"
+    "$HOME/.gemini/config" "$HOME/tools" "$HOME/.gf" "$HOME/roxx-opencode-setup"
+    "$HOME/.config/nuclei" "$HOME/.config/subfinder" "$HOME/.config/httpx"
+    "$HOME/.config/katana" "$HOME/.config/h1"
+    "$HOME/CLAUDE.md" "$HOME/CLAUDE1.md" "$HOME/OC.md" "$HOME/MASTER_PROMPT.md"
+    "$HOME/HUNT_CHECKLIST.md" "$HOME/AGENTS.md"
+    "$HOME/ip_rotator.sh" "$HOME/tor_rotator_v2.sh" "$HOME/tor_rotate_daemon.sh"
+  )
+  local _p _fixed=0
+  for _p in "${_paths[@]}"; do
+    [[ -e "$_p" ]] || continue
+    if [[ ! -w "$_p" ]] || { [[ -d "$_p" ]] && find "$_p" -maxdepth 2 ! -writable -print -quit 2>/dev/null | grep -q .; }; then
+      warn "pre-existing $_p not writable by $(id -un) — auto-fixing ownership"
+      if $SUDO chown -R "$(id -u):$(id -g)" "$_p" 2>/dev/null; then
+        _fixed=1
+      else
+        soft_fail "ownership fix failed: $_p"
+      fi
+    fi
+  done
+  [[ $_fixed -eq 1 ]] && log "ownership auto-fixed for pre-existing ROXX paths ✓"
+  return 0
+}
+preflight_fix_ownership
 
 # ═══════════════════════════════════════════════════════════════════════════
 # RELEASE AUTO-UPDATER (lives inside install.sh itself)
@@ -376,16 +404,16 @@ nuke_old() {
 
   # System-wide banner + old wrappers + roxx-start + legacy gateway remnants
   local _lgw="omni"; _lgw+="route"
-  rm -f /usr/local/bin/roxx-banner \
-        "$HOME/.local/bin/roxx-banner" \
+  rm -f "$HOME/.local/bin/roxx-banner" \
         "$HOME/.local/bin"/roxx-* \
+        "$HOME/.local/bin/opencode" \
+        "$HOME/.local/bin/roxx-start" \
+        "$HOME/.local/bin/${_lgw}"* 2>/dev/null || true
+  $SUDO rm -f /usr/local/bin/roxx-banner \
         /usr/local/bin/roxx-* \
         /usr/local/bin/opencode \
-        "$HOME/.local/bin/opencode" \
         /usr/local/bin/roxx-start \
-        "$HOME/.local/bin/roxx-start" \
         "/usr/local/bin/${_lgw}-bridge.sh" \
-        "$HOME/.local/bin/${_lgw}"* \
         "/usr/local/bin/${_lgw}"* 2>/dev/null || true
   rm -rf "$HOME/.${_lgw}" 2>/dev/null || true
   if command -v systemctl &>/dev/null && systemctl list-unit-files "${_lgw}-bridge.service" &>/dev/null; then
@@ -808,10 +836,22 @@ log "hunt.sh (25-phase engine) ✓"
 log "roxx-healer.sh (mega auto-healer) ✓"
 
 # Live hunt dashboard (per-target, auto-picks port from 8911)
-cp "$SCRIPT_DIR/dashboard/start_dashboard.sh" "$FINDINGS_DIR/dashboard/start_dashboard.sh"
-cp "$SCRIPT_DIR/dashboard/live.html"             "$FINDINGS_DIR/dashboard/live.html"
-chmod +x "$FINDINGS_DIR/dashboard/start_dashboard.sh"
-log "live dashboard launcher → $FINDINGS_DIR/dashboard/start_dashboard.sh ✓"
+if ! cp "$SCRIPT_DIR/dashboard/start_dashboard.sh" "$FINDINGS_DIR/dashboard/start_dashboard.sh" 2>/dev/null \
+   || ! cp "$SCRIPT_DIR/dashboard/live.html" "$FINDINGS_DIR/dashboard/live.html" 2>/dev/null; then
+  warn "dashboard copy hit permissions — auto-fixing ownership of findings/dashboard"
+  [[ -n "$SUDO" ]] && $SUDO chown -R "$(id -u):$(id -g)" "$FINDINGS_DIR/dashboard" 2>/dev/null || true
+  if cp "$SCRIPT_DIR/dashboard/start_dashboard.sh" "$FINDINGS_DIR/dashboard/start_dashboard.sh" 2>/dev/null \
+     && cp "$SCRIPT_DIR/dashboard/live.html" "$FINDINGS_DIR/dashboard/live.html" 2>/dev/null; then
+    log "dashboard ownership auto-fixed ✓"
+  else
+    soft_fail "live dashboard copy failed (permissions on $FINDINGS_DIR/dashboard)"
+    warn "live dashboard copy failed — fix with: sudo chown -R \$USER: $FINDINGS_DIR/dashboard"
+  fi
+fi
+if [[ -f "$FINDINGS_DIR/dashboard/start_dashboard.sh" ]]; then
+  chmod +x "$FINDINGS_DIR/dashboard/start_dashboard.sh" 2>/dev/null || true
+  log "live dashboard launcher → $FINDINGS_DIR/dashboard/start_dashboard.sh ✓"
+fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 9 — OPENCODE INTERCEPTOR WRAPPER
