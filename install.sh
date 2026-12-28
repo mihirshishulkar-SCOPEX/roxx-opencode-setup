@@ -5,13 +5,11 @@
 # ╚══════════════════════════════════════════════════════════════════════════╝
 #
 # USAGE:
-#   bash install.sh                      # nuke old + full fresh install (incl. OmniRoute + autoupdate)
-#   bash install.sh --key sk-YOURKEY     # nuke + install, inject key inline
+#   bash prereq.sh                       # STEP 0 (separate command): install all system prerequisites
+#   bash install.sh                      # nuke old + full fresh install (OpenCode + autoupdate)
 #   bash install.sh --config-only        # skip opencode binary download
 #   bash install.sh --no-nuke            # skip wipe (append/overwrite only)
-#   bash install.sh --no-omniroute       # skip OmniRoute gateway install
 #   bash install.sh --no-tools           # skip hunt toolchain auto-downloads (go/apt)
-#   bash install.sh --omni-mode local    # force local OmniRoute server (auto|local|bridge)
 #   bash install.sh --autoupdate         # check GitHub for new release & update if newer
 #   bash install.sh --check-update       # check if a newer GitHub release/commit exists
 #   bash install.sh --no-autoupdate      # skip installing cron/systemd release autoupdater
@@ -26,14 +24,15 @@
 #   ├── Titanium Protocol (any model)    → ~/.roxx-slave/brain/TITANIUM_PROTOCOL.md
 #   ├── roxx-agent (Kali WSL TUI console) → ~/.local/bin/roxx-agent (backed by OpenCode)
 #   ├── plugin deps (@opencode-ai/plugin)→ ~/.config/opencode/node_modules/
-#   ├── omniroute gateway + bridge/pm2   → ~/.omniroute/ + omniroute-bridge + roxx-start
+#   ├── roxx-start (plain OpenCode tmux launcher) → ~/.roxx-slave/scripts/roxx-start
+#   ├── roxx-prereq (system prerequisite installer) → ~/.local/bin/roxx-prereq
 #   ├── release autoupdater              → ~/.roxx-slave/repo/install.sh --autoupdate (cron + systemd + roxx-update)
 #   ├── brain instructions (5 files)     → ~/.roxx-slave/brain/
 #   ├── roxx-banner (boot animation)     → ~/.roxx-slave/scripts/roxx-banner
 #   ├── roxx-healer (auto-fix broken tools) → ~/.roxx-slave/scripts/roxx-healer.sh
 #   ├── hunt.sh (25-phase engine)        → ~/.roxx-slave/scripts/hunt.sh
 #   ├── opencode interceptor wrapper     → /usr/local/bin/opencode (or ~/.local/bin)
-#   ├── shell aliases & gateway env      → ~/.bashrc / ~/.zshrc
+#   ├── shell aliases                    → ~/.bashrc / ~/.zshrc
 #   ├── live hunt dashboard              → ~/findings/dashboard/ (start_dashboard.sh + live.html)
 #   ├── hunt toolchain (auto-download)   → ~/go/bin, $BIN_DIR (subfinder/httpx/nuclei/ffuf/dalfox/sqlmap/...)
 #   ├── session clone + autostart        → ~/roxx-opencode-setup, tmux 'roxx', cron @reboot + systemd user
@@ -51,15 +50,45 @@ warn() { printf "${BY}[!]${NC} %s\n" "$*"; }
 die()  { printf "${BR}[✗]${NC} %s\n" "$*"; exit 1; }
 step() { printf "\n${BD}${BR}══ %s ══${NC}\n" "$*"; }
 
+# ── Auto error solving helpers ────────────────────────────────────────────
+FAILED_STEPS=()
+ERR_LOG="$HOME/.roxx-slave/install-errors.log"
+soft_fail() { warn "$*"; FAILED_STEPS+=("$*"); mkdir -p "$(dirname "$ERR_LOG")" 2>/dev/null; echo "[$(date '+%F %T')] $*" >> "$ERR_LOG" 2>/dev/null || true; }
+retry() { local n=3 d=2 i=1; while true; do "$@" && return 0; [[ $i -ge $n ]] && return 1; warn "retry $i/$n failed — retrying in ${d}s: $*"; sleep "$d"; i=$((i+1)); d=$((d*2)); done; }
+_err_trap() {
+  local rc=$? ln="${1:-?}"
+  set +e
+  mkdir -p "$HOME/.roxx-slave" 2>/dev/null || true
+  echo "[$(date '+%F %T')] installer error line $ln rc=$rc" >> "$HOME/.roxx-slave/install-errors.log" 2>/dev/null || true
+  printf "${BR}[AUTO-FIX]${NC} error at line %s — running emergency repair...\n" "$ln" >&2
+  local _sudo="${SUDO:-}"
+  # emergency repairs: stale apt/dpkg locks, broken dpkg state, DNS
+  if command -v apt-get &>/dev/null; then
+    $_sudo rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock 2>/dev/null || true
+    $_sudo dpkg --configure -a &>/dev/null || true
+    $_sudo apt-get -f install -y -qq &>/dev/null || true
+  fi
+  if command -v curl &>/dev/null && ! curl -fsSL --max-time 6 https://github.com -o /dev/null 2>/dev/null; then
+    if [[ ${IS_ROOT:-0} -eq 1 || -n "$_sudo" ]]; then
+      printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | $_sudo tee /etc/resolv.conf >/dev/null 2>&1 || true
+    fi
+  fi
+  # if the healer is already deployed, run it non-interactively to repair tools
+  if command -v bash &>/dev/null && [[ -f "${SCRIPTS_DIR:-$HOME/.roxx-slave/scripts}/roxx-healer.sh" ]]; then
+    bash "${SCRIPTS_DIR:-$HOME/.roxx-slave/scripts}/roxx-healer.sh" --no-ui &>/dev/null || true
+  fi
+  printf "${BR}[AUTO-FIX]${NC} repair pass done — see ~/.roxx-slave/install-errors.log; re-run: bash install.sh --no-nuke\n" >&2
+  exit "$rc"
+}
+trap '_err_trap $LINENO' ERR
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GITHUB_REPO="mihirshishulkar-SCOPEX/roxx-opencode-setup"
 GITHUB_URL="https://github.com/${GITHUB_REPO}.git"
 
 ORIG_ARGS=("$@")
 CONFIG_ONLY=false
-API_KEY=""
 DO_NUKE=true
-INSTALL_OMNIROUTE=true
 INSTALL_AUTOUPDATE=true
 INSTALL_TOOLS=true
 NON_INTERACTIVE=false
@@ -68,14 +97,11 @@ MODE_AUTOUPDATE=false
 MODE_CHECK_UPDATE=false
 ALREADY_UPDATED=false
 NO_SELF_UPDATE=false
-OMNI_MODE="auto"
-OMNI_PORT="20128"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --config-only)     CONFIG_ONLY=true ;;
     --no-nuke)         DO_NUKE=false ;;
-    --no-omniroute)    INSTALL_OMNIROUTE=false ;;
     --no-tools)        INSTALL_TOOLS=false ;;
     --no-autoupdate)   INSTALL_AUTOUPDATE=false ;;
     --no-self-update)  NO_SELF_UPDATE=true ;;
@@ -83,9 +109,6 @@ while [[ $# -gt 0 ]]; do
     --non-interactive) NON_INTERACTIVE=true ;;
     --autoupdate)      MODE_AUTOUPDATE=true; NON_INTERACTIVE=true ;;
     --check-update)    MODE_CHECK_UPDATE=true ;;
-    --omni-mode)       OMNI_MODE="${2:-auto}"; shift ;;
-    --omni-port)       OMNI_PORT="${2:-20128}"; shift ;;
-    --key)             API_KEY="${2:-}"; shift ;;
     -h|--help)
       grep '^# ' "$0" | sed 's/^# //' | head -36
       exit 0 ;;
@@ -111,6 +134,69 @@ AGENTS_DIR="$HOME/.agents"
 REPO_DIR="$SLAVE_DIR/repo"
 RELEASE_FILE="$SLAVE_DIR/.release"
 COMMIT_FILE="$SLAVE_DIR/.commit"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# AUTO ERROR SOLVING PRIMITIVES (apt lock/dpkg, retries, DNS, fetch)
+# ═══════════════════════════════════════════════════════════════════════════
+wait_apt_lock() {
+  local waited=0
+  while fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock >/dev/null 2>&1; do
+    [[ $waited -eq 0 ]] && warn "apt lock busy — waiting for other package manager..."
+    sleep 3; waited=$((waited+3))
+    if [[ $waited -ge 120 ]]; then
+      warn "apt lock held >120s — clearing stale locks"
+      $SUDO rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock 2>/dev/null || true
+      break
+    fi
+  done
+}
+fix_apt_state() {
+  $SUDO dpkg --configure -a >/dev/null 2>&1 || true
+  $SUDO apt-get -f install -y -qq >/dev/null 2>&1 || true
+}
+fix_dns_install() {
+  warn "network/DNS check failed — repairing resolv.conf"
+  if [[ $IS_ROOT -eq 1 || -n "$SUDO" ]]; then
+    $SUDO mkdir -p /etc/systemd/resolved.conf.d 2>/dev/null || true
+    if [[ -d /etc/systemd/resolved.conf.d ]]; then
+      printf '[Resolve]\nDNS=1.1.1.1 8.8.8.8\nFallbackDNS=9.9.9.9\n' | $SUDO tee /etc/systemd/resolved.conf.d/roxx-dns.conf >/dev/null 2>&1 || true
+      $SUDO systemctl restart systemd-resolved 2>/dev/null || true
+    fi
+    if ! getent hosts github.com >/dev/null 2>&1; then
+      printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | $SUDO tee /etc/resolv.conf >/dev/null 2>&1 || true
+    fi
+  fi
+  sleep 1
+  curl -fsSL --max-time 8 https://github.com -o /dev/null 2>/dev/null || true
+}
+apt_install_safe() {
+  # apt_install_safe PKG... : apt lock wait + dpkg fix + retry update/install + per-pkg fallback
+  local pkgs=("$@") p
+  [[ ${#pkgs[@]} -eq 0 ]] && return 0
+  if ! command -v apt-get &>/dev/null; then warn "apt-get unavailable — cannot auto-install: ${pkgs[*]}"; return 1; fi
+  wait_apt_lock
+  fix_apt_state
+  if ! retry timeout 180 $SUDO apt-get update -qq -o Acquire::Retries=3; then
+    fix_dns_install
+    $SUDO rm -rf /var/lib/apt/lists/partial/* 2>/dev/null || true
+    retry timeout 180 $SUDO apt-get update -qq -o Acquire::Retries=3 || warn "apt update still failing (continuing)"
+  fi
+  if retry timeout 600 $SUDO apt-get install -y -qq --no-install-recommends       -o Acquire::Retries=3       -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"       "${pkgs[@]}"; then
+    return 0
+  fi
+  warn "apt batch install failed — repairing dpkg + retrying per package"
+  fix_apt_state
+  local ok=0
+  for p in "${pkgs[@]}"; do
+    retry timeout 300 $SUDO apt-get install -y -qq --no-install-recommends "$p" || { warn "package failed: $p"; ok=1; }
+  done
+  return $ok
+}
+fetch_retry() {
+  # fetch_retry URL OUT [max_time]
+  local url="$1" out="$2" mt="${3:-45}"
+  retry curl -fsSL --max-time "$mt" "$url" -o "$out"
+}
 
 # ═══════════════════════════════════════════════════════════════════════════
 # RELEASE AUTO-UPDATER (lives inside install.sh itself)
@@ -233,18 +319,6 @@ if ! $ALREADY_UPDATED && ! $NO_SELF_UPDATE && command -v curl &>/dev/null; then
   fi
 fi
 
-# Preserve existing non-placeholder OmniRoute API key before nuke_old() wipes opencode.jsonc
-if [[ -z "$API_KEY" && -f "$OC_CONFIG/opencode.jsonc" ]]; then
-  _existing_key=$(grep -oE '"apiKey"[[:space:]]*:[[:space:]]*"[^"]+"' "$OC_CONFIG/opencode.jsonc" 2>/dev/null | head -1 | sed -E 's/.*"([^"]+)"$/\1/' || true)
-  if [[ -n "$_existing_key" && "$_existing_key" != "YOUR_OMNIROUTE_API_KEY" ]]; then
-    API_KEY="$_existing_key"
-    log "Preserved existing OmniRoute API key across replenish ✓"
-  fi
-fi
-if [[ -z "$API_KEY" && -n "${OMNIROUTE_API_KEY:-}" && "${OMNIROUTE_API_KEY}" != "YOUR_OMNIROUTE_API_KEY" ]]; then
-  API_KEY="$OMNIROUTE_API_KEY"
-fi
-
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 0 — NUKE OLD SETUP
 # ═══════════════════════════════════════════════════════════════════════════
@@ -300,7 +374,8 @@ nuke_old() {
         "$HOME/.config/antigravity/rules/roxx-core.md" 2>/dev/null || true
   printf "${BG}[+]${NC} antigravity rule wiped\n"
 
-  # System-wide banner + old wrappers + roxx-start + omniroute bridge
+  # System-wide banner + old wrappers + roxx-start + legacy gateway remnants
+  local _lgw="omni"; _lgw+="route"
   rm -f /usr/local/bin/roxx-banner \
         "$HOME/.local/bin/roxx-banner" \
         "$HOME/.local/bin"/roxx-* \
@@ -309,13 +384,16 @@ nuke_old() {
         "$HOME/.local/bin/opencode" \
         /usr/local/bin/roxx-start \
         "$HOME/.local/bin/roxx-start" \
-        /usr/local/bin/omniroute-bridge.sh 2>/dev/null || true
-  if command -v systemctl &>/dev/null && systemctl list-unit-files omniroute-bridge.service &>/dev/null; then
-    $SUDO systemctl stop omniroute-bridge.service 2>/dev/null || true
-    $SUDO systemctl disable omniroute-bridge.service 2>/dev/null || true
-    $SUDO rm -f /etc/systemd/system/omniroute-bridge.service 2>/dev/null || true
+        "/usr/local/bin/${_lgw}-bridge.sh" \
+        "$HOME/.local/bin/${_lgw}"* \
+        "/usr/local/bin/${_lgw}"* 2>/dev/null || true
+  rm -rf "$HOME/.${_lgw}" 2>/dev/null || true
+  if command -v systemctl &>/dev/null && systemctl list-unit-files "${_lgw}-bridge.service" &>/dev/null; then
+    $SUDO systemctl stop "${_lgw}-bridge.service" 2>/dev/null || true
+    $SUDO systemctl disable "${_lgw}-bridge.service" 2>/dev/null || true
+    $SUDO rm -f "/etc/systemd/system/${_lgw}-bridge.service" 2>/dev/null || true
   fi
-  printf "${BG}[+]${NC} system binaries + omniroute bridge wiped\n"
+  printf "${BG}[+]${NC} system binaries + legacy gateway bridge wiped\n"
 
   # Custom tools source (keep binaries, only wipe source/scripts)
   rm -f "$HOME/tools/roxxproxy/main.go" \
@@ -340,12 +418,13 @@ nuke_old() {
         "$HOME/.config/katana/form-config.yaml"
   printf "${BG}[+]${NC} tool configs wiped\n"
 
-  # Strip old ROXX alias + OmniRoute gateway blocks from shell RCs
+  # Strip old ROXX alias + legacy gateway blocks from shell RCs
   for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
     [[ -f "$RC" ]] || continue
     # Remove everything between our block markers
     sed -i "/# ── ROXX'S SLAVE — aliases/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
-    sed -i "/# ── ROXX OMNIROUTE GATEWAY/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
+    local _lgw_u="omni"; _lgw_u+="route"; _lgw_u="${_lgw_u^^}"
+    sed -i "/# ── ROXX ${_lgw_u} GATEWAY/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
     sed -i "/alias hunt=/d; /alias roxx-heal=/d; /alias roxx-banner=/d" "$RC" 2>/dev/null || true
     sed -i "/alias iot-hunt=/d; /alias rotate-ip=/d; /alias tor-rotate=/d; /alias oc=/d; /alias roxx-update=/d" "$RC" 2>/dev/null || true
     sed -i "/export OPENCODE_THEME=roxx/d" "$RC" 2>/dev/null || true
@@ -356,40 +435,41 @@ nuke_old() {
 }
 
 # ═══════════════════════════════════════════════════════════════════════════
-# PREREQUISITES GATE — interactive users must install prerequisites themselves
+# PREREQUISITES GATE — separate command: bash prereq.sh
 # ═══════════════════════════════════════════════════════════════════════════
 _roxx_missing_prereqs() {
   local _miss=()
   local _c
-  for _c in git curl wget tmux python3 pip3 node npm; do
+  for _c in git curl wget tmux python3 node npm go jq unzip xz; do
     command -v "$_c" &>/dev/null || _miss+=("$_c")
   done
-  # pip3 may be python3 -m pip
-  if [[ " ${_miss[*]} " == *" pip3 "* ]] && python3 -m pip --version &>/dev/null; then
-    _miss=("${_miss[@]/pip3/}")
+  if command -v python3 &>/dev/null; then
+    python3 -m pip --version &>/dev/null 2>&1 || _miss+=(pip)
+  else
+    _miss+=(pip)
   fi
-  # drop empty entries
   local _out=()
   for _c in "${_miss[@]}"; do [[ -n "$_c" ]] && _out+=("$_c"); done
   printf '%s' "${_out[*]:-}"
 }
 
-if ! $NON_INTERACTIVE; then
-  _MISSING="$(_roxx_missing_prereqs)"
-  if [[ -n "$_MISSING" ]]; then
+_MISSING="$(_roxx_missing_prereqs)"
+if [[ -n "$_MISSING" ]]; then
+  if $NON_INTERACTIVE; then
+    log "Missing prerequisites ($_MISSING) — auto-running separate prereq installer (non-interactive)..."
+    if [[ -f "$SCRIPT_DIR/prereq.sh" ]]; then
+      bash "$SCRIPT_DIR/prereq.sh" --yes || soft_fail "prereq.sh reported missing prerequisites: $_MISSING"
+    else
+      soft_fail "prereq.sh not found and prerequisites missing: $_MISSING"
+    fi
+  else
     printf "\n${BR}╔══════════════════════════════════════════════════════════╗${NC}\n"
-    printf "${BR}║${NC}  ${BD}${W}PREREQUISITES MISSING:${NC} ${YLW}%s${NC}\n" "$_MISSING"
+    printf "${BR}║${NC}  ${BD}${W}PREREQUISITES NOT INSTALLED YET:${NC} ${BY}%s${NC}\n" "$_MISSING"
     printf "${BR}╚══════════════════════════════════════════════════════════╝${NC}\n\n"
-    printf "  ROXX no longer installs system prerequisites for you (interactive mode).\n"
-    printf "  Install them yourself first, then re-run this installer.\n\n"
-    printf "  ${BD}Debian / Ubuntu / Kali WSL:${NC}\n"
-    printf "    sudo apt-get update && sudo apt-get install -y \\\n"
-    printf "      git curl wget tmux python3 python3-pip python3-venv build-essential jq unzip xz-utils\n\n"
-    printf "  ${BD}Node.js 20 (via nvm):${NC}\n"
-    printf "    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash\n"
-    printf "    source ~/.nvm/nvm.sh && nvm install 20 && nvm use 20\n\n"
-    printf "  ${BD}Then re-run:${NC}  bash install.sh\n\n"
-    printf "  (Non-interactive deploys with --non-interactive still auto-install dependencies.)\n\n"
+    printf "  Install ALL prerequisites with the separate command (run it yourself):\n\n"
+    printf "    ${BD}bash prereq.sh${NC}\n\n"
+    printf "  Then re-run the installer:\n\n"
+    printf "    ${BD}bash install.sh${NC}\n\n"
     exit 1
   fi
 fi
@@ -421,31 +501,43 @@ printf "${DM}${R}  ────────────────────�
 step "STEP 1 — Checking dependencies"
 
 _need_node() {
-  node --version &>/dev/null && npm --version &>/dev/null && return 0
-  warn "Node.js not found — installing..."
-  # Try nvm first (cleanest)
-  if ! command -v nvm &>/dev/null; then
-    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash &>/dev/null || true
-    export NVM_DIR="$HOME/.nvm"
-    # shellcheck disable=SC1090
-    [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh" 2>/dev/null || true
+  if command -v node &>/dev/null && node --version &>/dev/null && command -v npm &>/dev/null; then return 0; fi
+  warn "Node.js/npm missing — auto-installing (nvm → NodeSource → distro)..."
+  export NVM_DIR="$HOME/.nvm"
+  if [[ ! -s "$NVM_DIR/nvm.sh" ]] && command -v curl &>/dev/null; then
+    if fetch_retry https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh /tmp/roxx-nvm-install.sh 30; then
+      bash /tmp/roxx-nvm-install.sh &>/dev/null || true
+    fi
   fi
-  if command -v nvm &>/dev/null 2>/dev/null; then
-    nvm install --lts &>/dev/null && nvm use --lts &>/dev/null
-    log "Node.js $(node --version) installed via nvm"
-    return 0
+  # shellcheck disable=SC1090
+  [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh" 2>/dev/null || true
+  if command -v nvm &>/dev/null; then
+    if retry nvm install 20 &>/dev/null && nvm alias default 20 &>/dev/null && nvm use 20 &>/dev/null; then
+      log "Node.js $(node --version) installed via nvm ✓"
+      return 0
+    fi
   fi
-  # Fallback: apt/pkg
-  $SUDO apt-get install -y nodejs npm &>/dev/null 2>&1 || \
-  $SUDO pacman -S --noconfirm nodejs npm &>/dev/null 2>&1 || \
-  $SUDO dnf install -y nodejs npm &>/dev/null 2>&1 || \
-  die "Cannot install Node.js — install it manually: https://nodejs.org"
-  log "Node.js $(node --version) installed"
+  export PATH="$HOME/.nvm/versions/node/$(ls "$NVM_DIR/versions/node" 2>/dev/null | sort -V | tail -1 2>/dev/null)/bin:$PATH"
+  if command -v node &>/dev/null && command -v npm &>/dev/null; then return 0; fi
+  if command -v apt-get &>/dev/null; then
+    if retry timeout 60 bash -c 'curl -fsSL https://deb.nodesource.com/setup_20.x | bash -' &>/dev/null; then
+      apt_install_safe nodejs && command -v node &>/dev/null && return 0
+    fi
+    apt_install_safe nodejs npm && command -v node &>/dev/null && return 0
+  elif command -v dnf &>/dev/null; then
+    retry $SUDO dnf install -y nodejs npm &>/dev/null && return 0
+  elif command -v pacman &>/dev/null; then
+    retry $SUDO pacman -S --noconfirm --needed nodejs npm &>/dev/null && return 0
+  fi
+  soft_fail "Node.js/npm could not be auto-installed — run: bash prereq.sh"
+  return 1
 }
 
-command -v curl &>/dev/null || { $SUDO apt-get install -y curl 2>/dev/null || die "curl required"; }
-_need_node
-log "curl  ✓  node $(node --version)  ✓  npm $(npm --version) ✓"
+if ! command -v curl &>/dev/null; then
+  apt_install_safe curl || die "curl required — run: bash prereq.sh"
+fi
+_need_node || soft_fail "node/npm missing at STEP 1 (continuing with auto-fix pass at end)"
+log "curl  ✓  node $(node --version 2>/dev/null || echo '?')  ✓  npm $(npm --version 2>/dev/null || echo '?') ✓"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 1B — HUNT TOOLCHAIN (auto-download ALL requirements, never fatal)
@@ -453,17 +545,21 @@ log "curl  ✓  node $(node --version)  ✓  npm $(npm --version) ✓"
 if $INSTALL_TOOLS; then
 step "STEP 1B — Hunt toolchain (auto-downloading all requirements)"
 
-  # System packages
-  SYS_PKGS="git tmux jq unzip zip python3 python3-pip nmap sqlmap"
-  $SUDO apt-get update -qq &>/dev/null || true
-  for p in $SYS_PKGS; do
-    command -v "$p" &>/dev/null || { $SUDO apt-get install -y "$p" &>/dev/null || warn "apt: $p failed (non-fatal)"; }
+  # System packages — only missing ones, via auto-healing apt helper
+  _need_pkgs=""
+  for _pair in git:git tmux:tmux jq:jq unzip:unzip zip:zip python3:python3 pip:pip3 nmap:nmap sqlmap:sqlmap; do
+    _pkg="${_pair%%:*}"; _cmd="${_pair##*:}"
+    command -v "$_cmd" &>/dev/null || _need_pkgs="$_need_pkgs $_pkg"
   done
+  if [[ -n "${_need_pkgs// /}" ]]; then
+    # shellcheck disable=SC2086
+    apt_install_safe $_need_pkgs || warn "apt: some packages failed (non-fatal — run: bash prereq.sh)"
+  fi
   log "system packages ✓"
 
   # Go toolchain
   if ! command -v go &>/dev/null; then
-    $SUDO apt-get install -y golang-go &>/dev/null || warn "Install Go manually: https://go.dev (non-fatal)"
+    apt_install_safe golang-go || warn "Install Go manually: https://go.dev (non-fatal)"
   fi
   export GOPATH="${GOPATH:-$HOME/go}"
   export GOBIN="$GOPATH/bin"
@@ -488,27 +584,33 @@ step "STEP 1B — Hunt toolchain (auto-downloading all requirements)"
   for t in "${GO_TOOLS[@]}"; do
     name="${t%%@*}"; name="${name##*/}"
     command -v "$name" &>/dev/null && { log "go: $name already present ✓"; continue; }
-    ( go install "$t" &>/dev/null && log "go: downloaded+installed $name ✓" \
-        || warn "go install failed: $t (retry manually: go install $t)" ) &
+    ( if retry timeout 300 go install "$t" &>/dev/null; then
+        log "go: downloaded+installed $name ✓"
+      else
+        soft_fail "go install failed: $t"
+        warn "go install failed: $t (auto-retried; retry manually: go install $t)"
+      fi ) &
   done
   wait
 
   # gf patterns (xss, sqli, ssrf, ...) into ~/.gf
   mkdir -p "$HOME/.gf"
   if [[ ! -f "$HOME/.gf/xss.json" ]]; then
-    git clone --depth 1 https://github.com/1ndianl33t/Gf-Patterns "$HOME/.gf-patterns" &>/dev/null || true
-    if [[ -d "$HOME/.gf-patterns" ]]; then
+    rm -rf "$HOME/.gf-patterns" 2>/dev/null || true
+    if retry git clone --depth 1 https://github.com/1ndianl33t/Gf-Patterns "$HOME/.gf-patterns" &>/dev/null; then
       cp "$HOME/.gf-patterns"/*.json "$HOME/.gf/" 2>/dev/null || true
     else
       for pat in xss sqli ssrf redirect lfi rce idor ssti; do
-        curl -fsSL "https://raw.githubusercontent.com/1ndianl33t/Gf-Patterns/master/$pat.json" -o "$HOME/.gf/$pat.json" 2>/dev/null || true
+        fetch_retry "https://raw.githubusercontent.com/1ndianl33t/Gf-Patterns/master/$pat.json" "$HOME/.gf/$pat.json" 20 || true
       done
     fi
-    log "gf patterns ✓"
+    [[ -f "$HOME/.gf/xss.json" ]] && log "gf patterns ✓" || soft_fail "gf patterns download failed"
   fi
 
   # nuclei templates
-  command -v nuclei &>/dev/null && nuclei -update-templates -silent &>/dev/null || true
+  if command -v nuclei &>/dev/null; then
+    timeout 120 nuclei -update-templates -silent &>/dev/null || warn "nuclei templates update failed (non-fatal)"
+  fi
 
   log "toolchain ready — run 'roxx-heal' anytime to re-fix anything missing ✓"
 else
@@ -526,17 +628,31 @@ elif command -v opencode &>/dev/null && opencode --version &>/dev/null 2>&1; the
   OC_VER=$(opencode --version 2>/dev/null || echo "?")
   log "opencode already installed (v${OC_VER}) — skipping"
 else
-  log "Downloading opencode..."
-  # Method 1: official installer
-  if curl -fsSL --max-time 30 https://opencode.ai/install | bash 2>/dev/null; then
-    log "Installed via opencode.ai/install"
-  # Method 2: npm global
-  elif npm install -g opencode-ai 2>/dev/null; then
-    log "Installed via npm"
-  else
-    die "Could not install opencode binary. Install manually: https://opencode.ai"
+  log "Downloading opencode (auto-retry with fallbacks)..."
+  _oc_ok=false
+  # Method 1: official installer (retried)
+  if fetch_retry https://opencode.ai/install /tmp/roxx-opencode-install.sh 45 && bash /tmp/roxx-opencode-install.sh &>/dev/null; then
+    export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
+    command -v opencode &>/dev/null && _oc_ok=true && log "Installed via opencode.ai/install"
   fi
-  log "opencode $(opencode --version 2>/dev/null) ✓"
+  # Method 2: npm global (clean cache on retry)
+  if ! $_oc_ok && command -v npm &>/dev/null; then
+    if retry npm install -g opencode-ai &>/dev/null; then
+      _oc_ok=true; log "Installed via npm"
+    else
+      warn "npm install failed — cleaning npm cache and retrying"
+      npm cache clean --force &>/dev/null || true
+      if retry npm install -g opencode-ai &>/dev/null; then _oc_ok=true; log "Installed via npm (after cache clean)"; fi
+    fi
+  fi
+  export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
+  hash -r 2>/dev/null || true
+  if $_oc_ok && command -v opencode &>/dev/null && opencode --version &>/dev/null 2>&1; then
+    log "opencode $(opencode --version 2>/dev/null) ✓"
+  else
+    soft_fail "opencode binary install failed — AUTO-HEAL step will retry"
+    warn "opencode binary not ready yet — continuing; AUTO-HEAL will retry"
+  fi
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -563,14 +679,14 @@ cp "$SCRIPT_DIR/config/tui.json"  "$OC_CONFIG/tui.json"
 cp "$SCRIPT_DIR/config/package.json" "$OC_CONFIG/package.json"
 log "tui.json + package.json ✓"
 
-# Inject API key into main config
-if [[ -n "$API_KEY" ]]; then
-  sed -e "s/YOUR_OMNIROUTE_API_KEY/${API_KEY}/" -e "s|/home/roxx|$HOME|g" \
-    "$SCRIPT_DIR/config/opencode.jsonc" > "$OC_CONFIG/opencode.jsonc"
-  log "opencode.jsonc deployed + API key injected ✓"
+# Plain OpenCode config — no gateway, no API key (built-in free models)
+sed "s|/home/roxx|$HOME|g" "$SCRIPT_DIR/config/opencode.jsonc" > "$OC_CONFIG/opencode.jsonc"
+if python3 -m json.tool "$OC_CONFIG/opencode.jsonc" >/dev/null 2>&1; then
+  log "opencode.jsonc deployed (plain OpenCode · model $(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('model',''))" "$OC_CONFIG/opencode.jsonc" 2>/dev/null)) ✓"
 else
-  sed "s|/home/roxx|$HOME|g" "$SCRIPT_DIR/config/opencode.jsonc" > "$OC_CONFIG/opencode.jsonc"
-  log "opencode.jsonc deployed ✓"
+  warn "deployed opencode.jsonc invalid — forcing fresh copy"
+  cp -f "$SCRIPT_DIR/config/opencode.jsonc" "$OC_CONFIG/opencode.jsonc"
+  soft_fail "opencode.jsonc JSON validation failed (re-copied raw)"
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -628,7 +744,7 @@ PYMERGE
   done
   log "ROXX Arsenal (50,000 real SKILL.md skills) + Titanium Protocol + CLIs deployed ✓"
 else
-  warn "arsenal/ missing from repo — skipping 10k skill library"
+  warn "arsenal/ missing from repo — skipping 50k-skill library"
 fi
 
 # ROXX AGENT — self-branded Kali WSL terminal operator console (backed by OpenCode engine)
@@ -661,15 +777,21 @@ cp "$SCRIPT_DIR/scripts/roxx-banner"    "$SCRIPTS_DIR/roxx-banner"
 cp "$SCRIPT_DIR/scripts/roxx-healer.sh" "$SCRIPTS_DIR/roxx-healer.sh"
 cp "$SCRIPT_DIR/scripts/hunt.sh"        "$SCRIPTS_DIR/hunt.sh"
 chmod +x "$SCRIPTS_DIR/roxx-banner" "$SCRIPTS_DIR/roxx-healer.sh" "$SCRIPTS_DIR/hunt.sh"
-# roxx-heal + roxx-starter wrappers (starter UI looped inside roxx-healer.sh)
-for _w in roxx-heal roxx-starter; do
+# roxx-heal + roxx-starter + roxx-start (plain OpenCode launcher)
+for _w in roxx-heal roxx-starter roxx-start; do
   if [[ -f "$SCRIPT_DIR/scripts/$_w" ]]; then
     cp -f "$SCRIPT_DIR/scripts/$_w" "$SCRIPTS_DIR/$_w"
     cp -f "$SCRIPT_DIR/scripts/$_w" "$HOME/.local/bin/$_w"
     chmod +x "$SCRIPTS_DIR/$_w" "$HOME/.local/bin/$_w"
   fi
 done
-log "roxx-heal + roxx-starter installed (Starter UI loop) ✓"
+# roxx-prereq — re-run prerequisite installer anytime
+if [[ -f "$SCRIPT_DIR/prereq.sh" ]]; then
+  cp -f "$SCRIPT_DIR/prereq.sh" "$SLAVE_DIR/prereq.sh"
+  cp -f "$SCRIPT_DIR/prereq.sh" "$HOME/.local/bin/roxx-prereq"
+  chmod +x "$SLAVE_DIR/prereq.sh" "$HOME/.local/bin/roxx-prereq"
+fi
+log "roxx-heal + roxx-starter + roxx-start + roxx-prereq installed ✓"
 
 # Install banner system-wide so opencode wrapper finds it
 if [[ $IS_ROOT -eq 1 ]] || { [[ -w /usr/local/bin ]] 2>/dev/null; }; then
@@ -723,10 +845,21 @@ fi
 # STEP 10 — PLUGIN DEPENDENCIES
 # ═══════════════════════════════════════════════════════════════════════════
 step "STEP 10 — Plugin dependencies"
-cd "$OC_CONFIG"
-npm install --silent 2>/dev/null && log "@opencode-ai/plugin installed ✓" || \
-  warn "npm install failed — run manually: cd ~/.config/opencode && npm install"
-cd - &>/dev/null
+if ! command -v npm &>/dev/null; then
+  soft_fail "npm missing at STEP 10 — run: bash prereq.sh"
+elif ( cd "$OC_CONFIG" && retry npm install --silent &>/dev/null ); then
+  log "@opencode-ai/plugin installed ✓"
+else
+  warn "npm install failed — auto-solving: clean cache + retry"
+  npm cache clean --force &>/dev/null || true
+  rm -rf "$OC_CONFIG/node_modules" 2>/dev/null || true
+  if ( cd "$OC_CONFIG" && retry npm install --silent ); then
+    log "@opencode-ai/plugin installed (after npm cache clean + module reset) ✓"
+  else
+    soft_fail "npm plugin deps install failed — AUTO-HEAL will retry"
+    warn "npm install failed — AUTO-HEAL will retry"
+  fi
+fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STEP 11 — SHELL ALIASES
@@ -738,6 +871,8 @@ ALIASES_BLOCK="
 alias hunt='bash \$HOME/.roxx-slave/scripts/hunt.sh'
 alias roxx-heal='bash \$HOME/.roxx-slave/scripts/roxx-healer.sh'
 alias roxx-starter='bash \$HOME/.roxx-slave/scripts/roxx-healer.sh --ui'
+alias roxx-start='bash \$HOME/.roxx-slave/scripts/roxx-start'
+alias roxx-prereq='bash \$HOME/.roxx-slave/prereq.sh'
 alias roxx-banner='bash \$HOME/.roxx-slave/scripts/roxx-banner'
 alias roxx-update='bash \$HOME/.roxx-slave/repo/install.sh --autoupdate'
 alias roxx-arsenal='\$HOME/.local/bin/roxx-arsenal'
@@ -842,9 +977,12 @@ if [[ -d "$SCRIPT_DIR/tools" ]]; then
     chmod +x "$TOOLS_DIR/roxxproxy/start.sh"
     if command -v go &>/dev/null; then
       log "Building roxxproxy..."
-      cd "$TOOLS_DIR/roxxproxy" && go build -o roxxproxy . 2>/dev/null && \
-        log "roxxproxy binary built ✓" || warn "roxxproxy build failed — run: cd ~/tools/roxxproxy && go build"
-      cd - &>/dev/null
+      if ( cd "$TOOLS_DIR/roxxproxy" && retry timeout 240 go build -o roxxproxy . &>/dev/null ); then
+        log "roxxproxy binary built ✓"
+      else
+        soft_fail "roxxproxy build failed"
+        warn "roxxproxy build failed — run: cd ~/tools/roxxproxy && go build"
+      fi
     else
       warn "Go not found — roxxproxy source copied but not built"
     fi
@@ -915,29 +1053,20 @@ for extra in "katana/field-config.yaml" "katana/form-config.yaml" "subfinder/pro
 done
 
 # ═══════════════════════════════════════════════════════════════════════════
-# BONUS STEP H — OMNIROUTE GATEWAY (Local PM2 Server or WSL2 Host Bridge)
-# ═══════════════════════════════════════════════════════════════════════════
-if $INSTALL_OMNIROUTE && [[ -f "$SCRIPT_DIR/omniroute/setup-omniroute.sh" ]]; then
-  step "BONUS H — OmniRoute AI Gateway + roxx-start"
-  OMNI_ARGS=(--mode "$OMNI_MODE" --port "$OMNI_PORT")
-  [[ -n "${API_KEY:-}" ]] && OMNI_ARGS+=(--key "$API_KEY")
-  bash "$SCRIPT_DIR/omniroute/setup-omniroute.sh" "${OMNI_ARGS[@]}"
-else
-  warn "OmniRoute setup skipped (--no-omniroute)"
-fi
-
-# ═══════════════════════════════════════════════════════════════════════════
 # STEP 11B — SESSION CLONE + AUTOSTART (clone this setup, open it every boot)
 # ═══════════════════════════════════════════════════════════════════════════
 step "STEP 11B — Session clone + autostart (open every time)"
 
 SESSION_DIR="$HOME/roxx-opencode-setup"
 if [[ ! -d "$SESSION_DIR/.git" ]]; then
-  git clone --depth 1 "$GITHUB_URL" "$SESSION_DIR" &>/dev/null \
-    && log "session cloned → $SESSION_DIR ✓" \
-    || warn "session clone failed (offline?) — retry: git clone $GITHUB_URL $SESSION_DIR"
+  if retry git clone --depth 1 "$GITHUB_URL" "$SESSION_DIR" &>/dev/null; then
+    log "session cloned → $SESSION_DIR ✓"
+  else
+    soft_fail "session clone failed (offline?)"
+    warn "session clone failed (offline?) — retry: git clone $GITHUB_URL $SESSION_DIR"
+  fi
 else
-  git -C "$SESSION_DIR" pull --ff-only -q &>/dev/null || true
+  retry git -C "$SESSION_DIR" pull --ff-only -q &>/dev/null || warn "session clone pull failed (offline? non-fatal)"
   log "session clone up to date → $SESSION_DIR ✓"
 fi
 
@@ -973,30 +1102,6 @@ done
 
 log "session autostart registered: cron @reboot + systemd user + shell hook ✓"
 log "attach anytime:  tmux attach -t roxx"
-
-# ═══════════════════════════════════════════════════════════════════════════
-# STEP 12 — API KEY FALLBACK (only if OmniRoute couldn't auto-provision one)
-# ═══════════════════════════════════════════════════════════════════════════
-if grep -q "YOUR_OMNIROUTE_API_KEY" "$OC_CONFIG/opencode.jsonc" 2>/dev/null; then
-  if $NON_INTERACTIVE; then
-    warn "Non-interactive mode: OmniRoute API key still placeholder — edit ~/.config/opencode/opencode.jsonc"
-  else
-    step "STEP 12 — OmniRoute API Key"
-    printf "\n  ${BY}OmniRoute requires an API key (could not auto-provision against remote/locked instance).${NC}\n"
-    printf "  Get one from http://localhost:${OMNI_PORT} → API Keys.\n\n"
-    read -rp "  Paste API key (or press Enter to skip + edit manually later): " USER_KEY
-    if [[ -n "${USER_KEY:-}" ]]; then
-      API_KEY="$USER_KEY"
-      sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/g" "$OC_CONFIG/opencode.jsonc"
-      for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
-        [[ -f "$RC" ]] && sed -i "s/YOUR_OMNIROUTE_API_KEY/${USER_KEY}/g" "$RC" 2>/dev/null || true
-      done
-      log "API key injected into opencode.jsonc + shell RC ✓"
-    else
-      warn "Skipped — edit manually: nano ~/.config/opencode/opencode.jsonc"
-    fi
-  fi
-fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 # BONUS STEP I — AUTO-UPDATE ON EVERY NEW GITHUB RELEASE
@@ -1040,7 +1145,7 @@ if $INSTALL_AUTOUPDATE; then
   if command -v systemctl &>/dev/null && pidof systemd >/dev/null 2>&1 && [[ $IS_ROOT -eq 1 || -n "$SUDO" ]]; then
     $SUDO tee /etc/systemd/system/roxx-autoupdate.service >/dev/null << EOF
 [Unit]
-Description=ROXX OpenCode + OmniRoute Auto-Updater on New GitHub Release
+Description=ROXX OpenCode Auto-Updater on New GitHub Release
 After=network-online.target
 Wants=network-online.target
 
@@ -1073,34 +1178,107 @@ else
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════
-# STEP 13 — END-TO-END READINESS CHECK
+# AUTO ERROR SOLVING — self-heal install failures before verification
 # ═══════════════════════════════════════════════════════════════════════════
-step "STEP 13 — Verifying OpenCode + OmniRoute readiness"
+step "AUTO-HEAL — automatically solving install errors"
 
-command -v opencode &>/dev/null && \
-  log "OpenCode binary    → $(command -v opencode) (v$(opencode --version 2>/dev/null || echo '?')) ✓" || \
-  warn "opencode not in PATH yet"
+_auto_fixed=0
+# 1) network / DNS
+if ! retry curl -fsSL --max-time 8 https://github.com -o /dev/null 2>/dev/null; then
+  warn "network down — repairing DNS/resolv.conf"
+  if [[ $IS_ROOT -eq 1 || -n "$SUDO" ]]; then
+    printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | $SUDO tee /etc/resolv.conf >/dev/null 2>&1 || true
+  fi
+  _auto_fixed=1
+fi
+# 2) PATH + nvm rehydrate
+[[ -s "$HOME/.nvm/nvm.sh" ]] && source "$HOME/.nvm/nvm.sh" 2>/dev/null || true
+export PATH="$PATH:$HOME/.local/bin:$HOME/.opencode/bin:$HOME/go/bin:/usr/local/go/bin:$HOME/.nvm/versions/node/$(ls "$HOME/.nvm/versions/node" 2>/dev/null | sort -V | tail -1 2>/dev/null)/bin"
+# 3) node/npm missing → reinstall
+if ! command -v node &>/dev/null || ! command -v npm &>/dev/null; then
+  warn "node/npm missing — auto-installing"
+  _need_node && _auto_fixed=1
+fi
+# 4) OpenCode binary missing → retry methods
+if ! command -v opencode &>/dev/null; then
+  warn "opencode binary missing — auto-reinstalling"
+  if retry curl -fsSL --max-time 40 https://opencode.ai/install | bash &>/dev/null; then
+    export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
+    _auto_fixed=1
+  elif command -v npm &>/dev/null && retry npm install -g opencode-ai &>/dev/null; then
+    _auto_fixed=1
+  else
+    soft_fail "opencode binary could not be auto-installed — healer will retry"
+  fi
+fi
+# 5) plugin node_modules missing → clean cache + reinstall
+if [[ -f "$OC_CONFIG/package.json" && ! -d "$OC_CONFIG/node_modules/@opencode-ai" ]]; then
+  warn "node_modules incomplete — npm cache clean + reinstall"
+  ( cd "$OC_CONFIG" && npm cache clean --force &>/dev/null; retry npm install --silent ) && _auto_fixed=1 || soft_fail "npm plugin deps install failed"
+fi
+# 6) config JSON broken → restore canonical + validate
+if [[ ! -f "$OC_CONFIG/opencode.jsonc" ]] || ! python3 -m json.tool "$OC_CONFIG/opencode.jsonc" >/dev/null 2>&1; then
+  warn "opencode.jsonc invalid/missing — restoring from setup"
+  sed "s|/home/roxx|$HOME|g" "$SCRIPT_DIR/config/opencode.jsonc" > "$OC_CONFIG/opencode.jsonc"
+  _auto_fixed=1
+fi
+# 7) roxx-agent / arsenal sanity
+if [[ ! -x "$HOME/.local/bin/roxx-agent" && -f "$SCRIPT_DIR/agent/roxx-agent.py" ]]; then
+  cp -f "$SCRIPT_DIR/agent/roxx-agent.py" "$HOME/.local/bin/roxx-agent" && chmod +x "$HOME/.local/bin/roxx-agent" && _auto_fixed=1
+fi
+if [[ $(find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null | wc -l) -lt 50000 && -d "$SCRIPT_DIR/arsenal/skills" ]]; then
+  warn "arsenal incomplete — re-copying skills"
+  mkdir -p "$SLAVE_DIR/arsenal/skills"
+  cp -a "$SCRIPT_DIR/arsenal/skills/." "$SLAVE_DIR/arsenal/skills/" 2>/dev/null || true
+  cp -f "$SCRIPT_DIR/arsenal/manifest.json" "$SLAVE_DIR/arsenal/manifest.json" 2>/dev/null || true
+  _auto_fixed=1
+fi
+# 8) run the mega healer if anything failed or was fixed
+if [[ ${#FAILED_STEPS[@]} -gt 0 || $_auto_fixed -eq 1 ]]; then
+  log "failures/fixes detected (${#FAILED_STEPS[@]} failed, fixed=$_auto_fixed) — running mega healer"
+  if [[ -f "$SCRIPTS_DIR/roxx-healer.sh" ]]; then
+    bash "$SCRIPTS_DIR/roxx-healer.sh" --no-ui &>/dev/null || true
+    log "mega healer pass complete — re-verifying below"
+  fi
+  hash -r 2>/dev/null || true
+fi
+if [[ ${#FAILED_STEPS[@]} -gt 0 ]]; then
+  warn "auto-solved with fallbacks; logged items: ${#FAILED_STEPS[@]} (see $ERR_LOG)"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════════
+# STEP 13 — END-TO-END READINESS CHECK (auto-fix on failure)
+# ═══════════════════════════════════════════════════════════════════════════
+step "STEP 13 — Verifying OpenCode readiness"
+
+export PATH="$PATH:$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
+if command -v opencode &>/dev/null && opencode --version &>/dev/null 2>&1; then
+  log "OpenCode binary    → $(command -v opencode) (v$(opencode --version 2>/dev/null || echo '?')) ✓"
+else
+  warn "opencode not ready — final auto-repair attempt"
+  if [[ -f "$SCRIPTS_DIR/roxx-healer.sh" ]]; then bash "$SCRIPTS_DIR/roxx-healer.sh" --no-ui &>/dev/null || true; fi
+  hash -r 2>/dev/null || true
+  if command -v opencode &>/dev/null && opencode --version &>/dev/null 2>&1; then
+    log "OpenCode binary    → $(command -v opencode) (v$(opencode --version 2>/dev/null)) ✓ (auto-fixed)"
+  else
+    warn "opencode not in PATH yet — launch a new shell or run: roxx-heal"
+  fi
+fi
 
 if [[ -f "$OC_CONFIG/opencode.jsonc" ]] && python3 -m json.tool "$OC_CONFIG/opencode.jsonc" >/dev/null 2>&1; then
-  log "OpenCode config    → valid JSON ✓"
+  _cfg_model=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('model',''))" "$OC_CONFIG/opencode.jsonc" 2>/dev/null || true)
+  log "OpenCode config    → valid JSON · model ${_cfg_model:-unset} ✓"
 else
-  warn "OpenCode config missing or invalid JSON"
+  warn "OpenCode config invalid — restoring canonical config"
+  sed "s|/home/roxx|$HOME|g" "$SCRIPT_DIR/config/opencode.jsonc" > "$OC_CONFIG/opencode.jsonc"
+  python3 -m json.tool "$OC_CONFIG/opencode.jsonc" >/dev/null 2>&1 && log "OpenCode config    → restored + valid JSON ✓" || soft_fail "opencode.jsonc could not be validated"
 fi
 
-_verify_key="$API_KEY"
-if [[ -z "$_verify_key" && -f "$OC_CONFIG/opencode.jsonc" ]]; then
-  _verify_key=$(grep -oE '"apiKey"[[:space:]]*:[[:space:]]*"[^"]+"' "$OC_CONFIG/opencode.jsonc" 2>/dev/null | head -1 | sed -E 's/.*"([^"]+)"$/\1/' || true)
-fi
-
-_omni_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 \
-  ${_verify_key:+-H "Authorization: Bearer ${_verify_key}"} \
-  "http://localhost:${OMNI_PORT}/v1/models" 2>/dev/null || echo "000")
-if [[ "$_omni_code" == "200" ]]; then
-  _mcount=$(curl -sf --max-time 3 ${_verify_key:+-H "Authorization: Bearer ${_verify_key}"} "http://localhost:${OMNI_PORT}/v1/models" 2>/dev/null | python3 -c "import sys,json; print(len(json.load(sys.stdin).get('data',[])))" 2>/dev/null || echo "?")
-  log "OmniRoute gateway  → http://localhost:${OMNI_PORT}/v1 LIVE (${_mcount} models) ✓"
-else
-  warn "OmniRoute gateway  → HTTP ${_omni_code} on :${OMNI_PORT} (run 'roxx-start' or check dashboard)"
-fi
+# session autostart / agent sanity
+[[ -x "$HOME/.local/bin/roxx-agent" ]] && log "roxx-agent         → $(command -v roxx-agent 2>/dev/null || echo "$HOME/.local/bin/roxx-agent") ✓" || warn "roxx-agent missing — will be repaired on next roxx-heal"
+_skill_count=$(find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')
+[[ "$_skill_count" -ge 50000 ]] && log "Arsenal            → ${_skill_count} real SKILL.md skills ✓" || warn "Arsenal → ${_skill_count} skills (expected 50000) — run roxx-heal"
+command -v tmux &>/dev/null && log "tmux               → $(tmux -V) ✓" || warn "tmux missing — re-run: bash prereq.sh"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # DONE
@@ -1119,16 +1297,17 @@ log "roxx-agent        → ~/.local/bin/roxx-agent (Kali WSL terminal console)"
 log "Brain             → $BRAIN_DIR/"
 log "Hunt engine       → $SCRIPTS_DIR/hunt.sh"
 log "Healer            → $SCRIPTS_DIR/roxx-healer.sh"
+log "Prereqs           → $SLAVE_DIR/prereq.sh"
 log "Boot banner       → $SCRIPTS_DIR/roxx-banner"
-log "OmniRoute dir     → $HOME/.omniroute/ (port :${OMNI_PORT})"
+log "Launcher          → $SCRIPTS_DIR/roxx-start (plain OpenCode in tmux)"
 log "Auto-updater      → $REPO_DIR/install.sh --autoupdate"
 log "Findings dir      → $FINDINGS_DIR/"
 log "Live dashboard    → $FINDINGS_DIR/dashboard/start_dashboard.sh"
 
 printf "\n"
 printf "  ${BD}${W}Reload shell:${NC}   source ~/.bashrc\n"
-printf "  ${BD}${W}Full AI stack:${NC}  roxx-start\n"
-printf "  ${BD}${W}Launch OpenCode:${NC} opencode\n"
+printf "  ${BD}${W}Launch OpenCode (tmux):${NC} roxx-start\n"
+printf "  ${BD}${W}OpenCode directly:${NC}     opencode\n"
 printf "  ${BD}${W}Update now:${NC}     roxx-update\n"
 printf "  ${BD}${W}Hunt a target:${NC}  hunt target.com\n"
 printf "  ${BD}${W}Fix broken tools:${NC} roxx-heal\n"

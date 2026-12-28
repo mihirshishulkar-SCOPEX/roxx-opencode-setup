@@ -40,7 +40,6 @@ SUB = "OPERATOR CONSOLE // KALI WSL"
 # name, env var, default model, default base, engine provider id, key required
 PROVIDERS = [
     ("ROXX Free (managed)", "", "opencode/deepseek-v4.1-flash-free", "", "", False),
-    ("OmniRoute Gateway", "OMNIROUTE_API_KEY", "ROXX", "", "omniroute", True),
     ("OpenRouter", "OPENROUTER_API_KEY", "anthropic/claude-sonnet-4.5", "", "openrouter", True),
     ("Anthropic", "ANTHROPIC_API_KEY", "claude-sonnet-4-5", "", "anthropic", True),
     ("OpenAI", "OPENAI_API_KEY", "gpt-5", "", "openai", True),
@@ -470,7 +469,7 @@ class App:
             return False
         name, model, backend, base = self.active_info()
         if not backend:
-            self.log("No engine model set — open [2] AI ENGINE, add a key + model, press s. Or run the installer with --key.")
+            self.log("No engine model set — open [2] AI ENGINE, pick ROXX Free (no key) or add a key + model, press s.")
             return False
         if not self.opencode_bin:
             self.log("Agent engine not found in PATH — reinstall or run: curl -fsSL https://opencode.ai/install | bash")

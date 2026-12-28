@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# ROXX-START — plain OpenCode launcher in the ROXX tmux session (no gateway, no proxy)
+set -uo pipefail
+SESSION="roxx"
+DIR="${ROXX_SESSION_DIR:-$HOME/roxx-opencode-setup}"
+mkdir -p "$DIR" 2>/dev/null || true
+[[ -d "$DIR" ]] || DIR="$HOME"
+
+OC="$(command -v opencode 2>/dev/null || true)"
+[[ -z "$OC" && -x "$HOME/.opencode/bin/opencode" ]] && OC="$HOME/.opencode/bin/opencode"
+[[ -z "$OC" && -x "$HOME/.local/bin/opencode" ]] && OC="$HOME/.local/bin/opencode"
+
+if command -v tmux &>/dev/null && [[ -t 1 ]]; then
+  if tmux has-session -t "$SESSION" 2>/dev/null; then
+    exec tmux attach-session -t "$SESSION"
+  fi
+  if [[ -n "$OC" ]]; then
+    exec tmux new-session -s "$SESSION" -c "$DIR" "$OC"
+  else
+    exec tmux new-session -s "$SESSION" -c "$DIR"
+  fi
+fi
+
+if [[ -n "$OC" ]]; then
+  cd "$DIR" && exec "$OC"
+else
+  echo "[!] opencode binary not found — run: roxx-heal  (or: bash install.sh --config-only)"
+  exit 1
+fi

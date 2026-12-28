@@ -4,10 +4,12 @@
 
 ```bash
 git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup && \
-  cd roxx-opencode-setup && bash install.sh --key sk-YOUR_OMNIROUTE_KEY
+  cd roxx-opencode-setup
+bash prereq.sh     # separate command — installs ALL prerequisites
+bash install.sh    # real install with auto error solving
 ```
 
-> Auto-downloads **everything**: OpenCode binary · OmniRoute gateway · full hunt toolchain (subfinder · httpx · nuclei · katana · ffuf · dalfox · sqlmap · gau · waybackurls · gf · qsreplace · subzy) · **ROXX Arsenal — 50,000 real `SKILL.md` skill folders** (incl. 48,734 CVE briefs) · **Titanium any-model hunt protocol** · `roxx-arsenal` / `roxx-cve` / `roxx-evolve` CLIs · theme · brain · live dashboard · and a **session that auto-opens every boot** (tmux `roxx` + cron `@reboot` + systemd user unit).
+> Plain **OpenCode** (no gateway, no proxy, no API key needed — built-in free models) · auto-downloads **everything**: OpenCode binary · full hunt toolchain (subfinder · httpx · nuclei · katana · ffuf · dalfox · sqlmap · gau · waybackurls · gf · qsreplace · subzy) · **ROXX Arsenal — 50,000 real `SKILL.md` skill folders** (incl. 48,734 CVE briefs) · **Titanium any-model hunt protocol** · `roxx-arsenal` / `roxx-cve` / `roxx-evolve` CLIs · theme · brain · live dashboard · and a **session that auto-opens every boot** (tmux `roxx` + cron `@reboot` + systemd user unit).
 
 ---
 
@@ -36,50 +38,56 @@ git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup && \
 
 ---
 
-## ✅ Prerequisites — install these yourself first
+## ✅ Prerequisites — separate command, install them yourself first
 
-ROXX does **not** install system prerequisites for you in interactive mode. Install them first, then run the installer. If anything is missing, `install.sh` will stop and print this list again.
-
-**Debian / Ubuntu / Kali (WSL2 or native):**
-```bash
-sudo apt-get update && sudo apt-get install -y \
-  git curl wget tmux python3 python3-pip python3-venv build-essential jq unzip xz-utils
-```
-
-**Node.js 20 (LTS) via nvm:**
-```bash
-curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-source ~/.nvm/nvm.sh
-nvm install 20 && nvm use 20
-```
-
-Then verify:
-```bash
-git --version && curl --version && tmux -V && python3 --version && node --version && npm --version
-```
-
-> `--non-interactive` (used for automated/Windows-payload deploys) skips this gate and auto-installs dependencies.
-
-### What the installer deletes + upgrades
-
-Every run removes older ROXX script versions so you never have stale mixed scripts:
-
-- `~/.roxx-slave/scripts/roxx-*` (banner, healer, starter, wrappers…)
-- `~/.local/bin/roxx-*` and `/usr/local/bin/roxx-*` (arsenal, evolve, cve, agent, starter, heal, banner, start, update)
-- the old `# ── ROXX'S SLAVE — aliases` block in `~/.bashrc` / `~/.zshrc` — stripped and re-appended fresh (with `roxx-starter`)
-- `~/.config/opencode`, `~/.roxx-slave/brain`, `~/.agents` — backed up/kept per flags, then redeployed fresh
-
----
-
-## ⚡ One Command Install
+ROXX does **not** install system prerequisites inside the installer. Run the separate prerequisites command yourself; it downloads and installs **everything** needed (and self-fixes apt locks, dpkg state, DNS, nvm/Node failures):
 
 ```bash
 git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup
 cd roxx-opencode-setup
-bash install.sh
+bash prereq.sh
 ```
 
-That's it. Everything installs automatically — nukes old setup, installs OpenCode binary, config, theme, **OmniRoute gateway + WSL2 bridge / PM2 server**, brain, banner, hunt engine, and shell aliases.
+What `prereq.sh` installs automatically:
+
+- **apt packages:** `git curl wget ca-certificates tmux python3 python3-pip python3-venv build-essential jq unzip zip xz-utils gnupg lsb-release golang-go nmap sqlmap dnsutils iproute2`
+- **Node.js 20 LTS + npm:** existing install → **nvm** (v0.39.7) → **NodeSource 20.x** → distro fallback, with retries and error solving
+- **Go toolchain, pip sanity, PATH setup** persisted into `~/.bashrc` / `~/.zshrc`
+
+After it finishes it verifies every tool and prints `ALL PREREQUISITES READY — now run: bash install.sh`.
+
+> `--non-interactive` (used by the Windows console payload deploy) auto-runs `prereq.sh --yes` when prerequisites are missing. Interactive `bash install.sh` stops and tells you to run `bash prereq.sh` yourself.
+
+### What the installer deletes + upgrades
+
+Every install removes older ROXX script versions so you never have stale mixed scripts:
+
+- `~/.roxx-slave/scripts/roxx-*` (banner, healer, starter, start, wrappers…)
+- `~/.local/bin/roxx-*` and `/usr/local/bin/roxx-*` (arsenal, evolve, cve, agent, starter, heal, start, update)
+- legacy gateway remnants (old gateway folder, bridge service, gateway aliases) if upgrading from an old setup
+- the old `# ── ROXX'S SLAVE — aliases` block in `~/.bashrc` / `~/.zshrc` — stripped and re-appended fresh (with `roxx-starter`, `roxx-start`, `roxx-prereq`)
+- `~/.config/opencode`, `~/.roxx-slave/brain`, `~/.agents` — backed up/kept per flags, then redeployed fresh
+
+---
+
+## ⚡ Install (normal OpenCode + auto error solving)
+
+```bash
+bash prereq.sh     # 1) separate prerequisites command (run it yourself)
+bash install.sh    # 2) real install: plain OpenCode + self-healing errors
+```
+
+Everything installs automatically — nukes old setup, installs the normal **OpenCode** binary, plain OpenCode config (`model: opencode/deepseek-v4.1-flash-free`, free models handled by OpenCode itself — **no gateway, no proxy, no API key**), theme, brain, banner, hunt engine, and shell aliases.
+
+**Auto error solving built into the installer:**
+- `retry` wrapper on network/apt/npm/opencode installs (exponential backoff)
+- stale apt/dpkg lock clearing + `dpkg --configure -a` + `apt-get -f install`
+- DNS self-heal (writes `1.1.1.1` / `8.8.8.8` if resolution breaks)
+- `npm cache clean --force` + plugin reinstall when `node_modules` is incomplete
+- invalid/missing `opencode.jsonc` automatically restored from the repo config
+- missing `roxx-agent` / incomplete arsenal re-copied automatically
+- **AUTO-HEAL** step before verification: re-installs missing node/opencode, re-runs the mega healer non-interactively, then re-verifies
+- global `ERR` trap writes failures to `~/.roxx-slave/install-errors.log`, clears locks/DNS, runs the healer, and tells you to resume with `bash install.sh --no-nuke`
 
 ### 🧭 Starter UI — looped inside the repair script
 
@@ -107,24 +115,21 @@ In a non-TTY/CI run the menu is skipped automatically; use `roxx-healer.sh --no-
 ## 🚀 Install Options
 
 ```bash
-# Full install — nukes old + installs OpenCode, OmniRoute & everything
+# Prerequisites (separate command — installs all system prerequisites + Node 20 + Go)
+bash prereq.sh
+
+# Full install — nukes old + installs normal OpenCode & everything (auto-heals errors)
 bash install.sh
 
-# Full install — API key inline, zero prompts
-bash install.sh --key sk-YOUR_OMNIROUTE_KEY
-
-# Config only — opencode already installed, just deploy ROXX config + OmniRoute
+# Config only — opencode already installed, just deploy ROXX config
 bash install.sh --config-only
 
-# Config only + key inline — fastest
-bash install.sh --config-only --key sk-YOUR_OMNIROUTE_KEY
-
-# Force local OmniRoute server (instead of WSL2 bridge auto-detection)
-bash install.sh --omni-mode local --key sk-YOUR_OMNIROUTE_KEY
-
-# Skip wiping old setup / skip OmniRoute
+# Skip wiping old setup / skip hunt toolchain
 bash install.sh --no-nuke
-bash install.sh --no-omniroute
+bash install.sh --no-tools
+
+# Unattended install (auto-runs prereq.sh --yes when deps are missing)
+bash install.sh --non-interactive
 ```
 
 ---
@@ -133,7 +138,7 @@ bash install.sh --no-omniroute
 
 ```
 ~/.config/opencode/
-├── opencode.jsonc                      ← Main config (OmniRoute, 7 models, system prompt, autoapprove)
+├── opencode.jsonc                      ← Plain OpenCode config (free model, system prompt, autoapprove)
 ├── tui.json                            ← TUI theme pointer → roxx
 ├── package.json                        ← @opencode-ai/plugin dependency
 ├── node_modules/                       ← Auto-installed by installer
@@ -143,13 +148,6 @@ bash install.sh --no-omniroute
     └── target-code-automation/
         ├── SKILL.md                    ← Autonomous code ingestion + attack surface skill
         └── engine.py                   ← Self-modifying analysis engine (ingest → map → probe → mutate)
-
-~/.omniroute/                           ← OmniRoute gateway config & templates
-├── .env                                ← Server host/port + auto-generated encryption key
-├── combos-template.json                ← ROXX + gemini smart fallback combos
-├── model-aliases.json                  ← 26 model aliases (AGY, OpenRouter free, Gemini)
-├── settings-template.json              ← Chaos mode, thinking budget, provider strategies
-└── claude-omniroute-settings.json      ← Claude Code OmniRoute profile
 
 ~/.roxx-slave/
 ├── brain/
@@ -165,18 +163,19 @@ bash install.sh --no-omniroute
 │   └── skills/<skill-name>/SKILL.md    ← cve-* · cwe-* · wstg-* · owasp-* · payload-* · stack-* · workflow-* · titanium-hunt-protocol · roxx-arsenal-navigator
 └── scripts/
     ├── roxx-banner                     ← 14-phase boot animation (matrix rain → war cry)
-    ├── roxx-healer.sh                  ← Mega auto-healer (fixes 14 failure classes) + Starter UI loop
+├── roxx-healer.sh                  ← Mega auto-healer (fixes 14 failure classes) + Starter UI loop
 ├── roxx-starter                    ← opens Starter UI directly
 ├── roxx-heal                       ← repair + Starter UI loop
-    └── hunt.sh                         ← 25-phase autonomous bug bounty engine
+├── roxx-start                      ← plain OpenCode launcher in tmux
+└── hunt.sh                         ← 25-phase autonomous bug bounty engine
 
 /usr/local/bin/ (or ~/.local/bin/)
 ├── opencode                            ← Interceptor: auto-loads banner + sets ROXX theme
-├── roxx-start                          ← Tmux stack launcher (OmniRoute + Claude + OpenCode + Shell)
+├── roxx-start                          ← plain OpenCode launcher (tmux session `roxx`)
 ├── roxx-arsenal                        ← search/show/activate the 50,000-skill arsenal
 ├── roxx-evolve                         ← self-evolving CVE learner (CISA KEV + NVD → new SKILL.md)
 ├── roxx-cve                            ← offline CVE vault search (453,800 CVEs)
-└── omniroute-bridge.sh                 ← WSL2 → Windows host socat bridge (:20128)
+└── roxx-prereq                         ← re-run prerequisite installer (bash prereq.sh)
 
 ~/findings/                             ← Pre-created output directory
     ├── {critical,high,medium,recon,chains,js,params,screenshots}/
@@ -268,11 +267,8 @@ sudo cp scripts/opencode-wrapper.sh /usr/local/bin/opencode
 cd ~/.config/opencode && npm install
 ```
 
-### 6. API Key
-```bash
-nano ~/.config/opencode/opencode.jsonc
-# Replace YOUR_OMNIROUTE_API_KEY with your actual key
-```
+### 6. No API key needed
+`config/opencode.jsonc` is a plain OpenCode config using OpenCode's built-in free model (`opencode/deepseek-v4.1-flash-free`). OpenCode manages auth itself — no gateway, no key.
 
 ### 7. Shell aliases
 ```bash
@@ -281,6 +277,7 @@ alias hunt="bash $HOME/.roxx-slave/scripts/hunt.sh"
 alias roxx-heal="bash $HOME/.roxx-slave/scripts/roxx-healer.sh"
 alias roxx-starter="bash $HOME/.roxx-slave/scripts/roxx-healer.sh --ui"
 alias roxx-banner="bash $HOME/.roxx-slave/scripts/roxx-banner"
+alias roxx-start="bash $HOME/.roxx-slave/scripts/roxx-start"
 export OPENCODE_THEME=roxx
 ' >> ~/.bashrc && source ~/.bashrc
 ```
@@ -294,17 +291,23 @@ opencode
 
 ---
 
-## 🤖 Models (OmniRoute Provider)
+## 🤖 Models (normal OpenCode)
 
-| Slug | Name |
+`config/opencode.jsonc` is a plain OpenCode config — no gateway, no provider block, no key:
+
+```jsonc
+"model": "opencode/deepseek-v4.1-flash-free",
+"small_model": "opencode/hy4-flash-free"
+```
+
+| Free model (built into OpenCode) | Notes |
 |---|---|
-| `ROXX` | ROXX — All Models (auto-picks best) |
-| `auto/best-coding` | Auto Best Coding |
-| `agy/claude-opus-4-6-thinking` | AGY Claude Opus 4.6 Thinking |
-| `agy/claude-sonnet-4-6` | AGY Claude Sonnet 4.6 |
-| `oc/claude-opus-5` | OC Claude Opus 5 |
-| `oc/claude-sonnet-5` | OC Claude Sonnet 5 |
-| `dva/claude-opus-5-max` | DVA Claude Opus 5 Max |
+| `opencode/deepseek-v4.1-flash-free` | default — strong coding/reasoning, no key |
+| `opencode/hy4-flash-free` | fast small model |
+| `opencode/big-pickle` | alternate free model |
+| `opencode/nemotron-3.5-lightning-free` | alternate free model |
+
+Switch anytime in OpenCode (`/models`) or in `roxx-agent` → **[2] AI Engine** (ROXX Free default + your own keys for OpenRouter, Anthropic, OpenAI, Gemini, etc. — optional).
 
 ---
 
@@ -351,6 +354,22 @@ roxx-heal      # repair pass then menu
 ```
 
 Menu is looped inside the healer script; `q` exits. `--ui` forces the menu, `--no-ui` disables it.
+
+### `roxx-start` — plain OpenCode launcher
+
+```bash
+roxx-start    # opens/attaches tmux session `roxx` running plain OpenCode
+```
+
+No gateway, no proxy, no wrapper — just OpenCode in tmux (falls back to `opencode` directly if tmux isn't installed).
+
+### `roxx-prereq` — prerequisites command
+
+```bash
+roxx-prereq    # same as: bash ~/.roxx-slave/prereq.sh
+```
+
+Installs/repairs all system prerequisites: apt packages, Node.js 20 LTS + npm (nvm → NodeSource → distro), Go, pip, PATH.
 
 ### `roxx-banner` — Boot animation
 14-phase terminal animation on every opencode launch:
@@ -439,11 +458,14 @@ Invoke in any OpenCode session with `/target-code-automation /path/to/target`:
 # Reload shell
 source ~/.bashrc
 
-# Launch full stack (OmniRoute + Claude + OpenCode + Shell in tmux)
+# Launch OpenCode in tmux session `roxx` (plain OpenCode — banner + ROXX theme)
 roxx-start
 
-# Launch OpenCode (shows ROXX banner, loads brain, sets theme)
+# Launch OpenCode directly (shows ROXX banner, loads brain, sets theme)
 opencode
+
+# Re-run prerequisites anytime
+roxx-prereq
 
 # Hunt a target
 hunt target.com
@@ -468,7 +490,7 @@ roxx-banner
 
 - **Automatic background updates:** Installed as a 6-hour cron job + `systemd` timer (`roxx-autoupdate.timer`, runs on boot + every 6h) executing `bash ~/.roxx-slave/repo/install.sh --autoupdate`.
 - **Self-updating installer:** Running `bash install.sh` checks GitHub `releases/latest` first and re-execs the newest version automatically.
-- **Preserves your secrets:** Keeps your existing `OMNIROUTE_API_KEY`, `~/.omniroute/.env`, `storage.sqlite`, and `~/findings/` untouched across updates.
+- **Preserves your work:** Keeps `~/findings/`, provider keys in `~/.roxx-slave/providers.env`, and your `~/.config/opencode` state untouched across updates.
 
 ```bash
 # Check if a new release or commit is available
@@ -507,7 +529,7 @@ bash install.sh --no-autoupdate
 Launched with `roxx-agent` (no OpenCode branding in the UI; the engine runs headless behind `run -m <provider/model> --auto`).
 
 - **[1] Dashboard** — operator, engine, arsenal stats, CVE vault, toolchain, live hunt status
-- **[2] AI Engine** — 14 providers (OmniRoute, OpenRouter, Anthropic, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, Together, Fireworks, Cerebras, Ollama, custom) — edit key/model/base and set active model; writes `providers.env` (chmod 600) + `active-engine.json`
+- **[2] AI Engine** — 14 providers (ROXX Free default — OpenCode-managed free models, no key; OpenRouter, Anthropic, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, Together, Fireworks, Cerebras, Ollama, custom) — edit key/model/base and set active model; writes `providers.env` (chmod 600) + `active-engine.json`
 - **[3] Arsenal** — search 50,000 real `SKILL.md` skills, preview, `a` activate (symlink into `~/.config/opencode/skills/`), `h` hunt with that skill
 - **[4] Hunt** — enter a target/scope; builds the Titanium Protocol prompt and streams the engine hunt live (`n` new hunt · `x` stop · scroll)
 - **[5] Account** — create/edit local operator profile (injected into hunt prompts)
@@ -520,9 +542,9 @@ roxx-agent
 
 ---
 
-## 📌 Project status — 92% complete (v1.0.1)
+## 📌 Project status — 92% complete (v1.0.3)
 
-- ✅ Windows Operator Console v1.0.1 (startup icon crash fixed) · Kali WSL `roxx-agent` TUI · 50,000 real `SKILL.md` skills · 453,800-CVE vault · `roxx-evolve` · Titanium any-model protocol.
+- ✅ Windows Operator Console v1.0.3 · Kali WSL `roxx-agent` TUI · 50,000 real `SKILL.md` skills · 453,800-CVE vault · `roxx-evolve` · Titanium any-model protocol · plain OpenCode setup (no gateway) · `prereq.sh` + auto-error-solving installer.
 - 🔄 Last 8%: test matrix, CI, more payload playbooks, docs polish.
 - 🤝 **Collaborators wanted** — open an issue/PR or reach out on LinkedIn.
 

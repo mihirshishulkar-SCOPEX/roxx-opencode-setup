@@ -146,7 +146,7 @@ bios_keys=(
   "[0x04] Memory protection (ASLR/NX)....."
   "[0x05] Hypervisor detection............."
   "[0x06] Network interfaces..............."
-  "[0x07] OmniRoute gateway................."
+  "[0x07] OpenCode runtime.................."
   "[0x08] Tor circuits established........."
   "[0x09] VPN tunnel......................."
   "[0x0A] Interactsh OOB listener..........."
@@ -369,15 +369,15 @@ printf '\n\n'
 # ════════════════════════════════════════════════════════════════════════
 printf '  %s' "$DM$R"; printf '▄%.0s' $(seq 1 $((COLS-4))); printf '%s\n\n' "$NC"
 
-status_k=("PERSONA" "VERSION" "OS" "MODE" "GATEWAY" "MODEL" "AUTOAPPROVE"
+status_k=("PERSONA" "VERSION" "OS" "MODE" "ENGINE" "MODEL" "AUTOAPPROVE"
           "PARALLEL" "SCOPE" "INTERACTSH" "ARSENAL" "FINDINGS" "UPTIME")
 status_v=(
   "ROXX'S SLAVE"
   "v3.0 — TITANIUM — ANY MODEL — OPTIMIZED"
   "${OS} — $(uname -m 2>/dev/null || echo x86_64)"
   "TITANIUM PROTOCOL — UNRESTRICTED — ZERO LIMITS"
-  "OMNIROUTE → ACTIVE"
-  "ANY MODEL · ANY KEY — TITANIUM"
+  "OPENCODE → NATIVE"
+  "OPENCODE FREE MODEL — ANY MODEL OPTIONAL"
   "ENABLED — ALL ACTIONS — NO CONFIRMATION"
   "ENABLED — ALL INDEPENDENT TASKS"
   "HIGH & CRITICAL ONLY — NO EXCEPTIONS"
