@@ -9,7 +9,7 @@ bash prereq.sh     # separate command — installs ALL prerequisites
 bash install.sh    # real install with auto error solving
 ```
 
-> Plain **OpenCode** (no gateway, no proxy, no API key needed — built-in free models) · auto-downloads **everything**: OpenCode binary · full hunt toolchain (subfinder · httpx · nuclei · katana · ffuf · dalfox · sqlmap · gau · waybackurls · gf · qsreplace · subzy) · **ROXX Arsenal — 50,000 real `SKILL.md` skill folders** (incl. 48,734 CVE briefs) · **Titanium any-model hunt protocol** · `roxx-arsenal` / `roxx-cve` / `roxx-evolve` CLIs · theme · brain · live dashboard · and a **session that auto-opens every boot** (tmux `roxx` + cron `@reboot` + systemd user unit).
+> Plain **OpenCode** (no gateway, no proxy, no API key needed — built-in free models) · auto-downloads **everything**: OpenCode binary · full hunt toolchain (subfinder · httpx · nuclei · katana · ffuf · dalfox · sqlmap · gau · waybackurls · gf · qsreplace · subzy) · **ROXX Arsenal — 100,000 real `SKILL.md` skill folders** (incl. 98,734 CVE briefs) · **Titanium any-model hunt protocol** · `roxx-arsenal` / `roxx-cve` / `roxx-evolve` CLIs · theme · brain · live dashboard · and a **session that auto-opens every boot** (tmux `roxx` + cron `@reboot` + systemd user unit).
 
 ---
 
@@ -157,7 +157,7 @@ bash install.sh --non-interactive
 │   ├── CLAUDE1.md                      ← Platform notes (H1/Bugcrowd/Intigriti rules)
 │   ├── MASTER_PROMPT.md                ← 5-phase parallel recon → enum → attack → chain → report
 │   └── TITANIUM_PROTOCOL.md            ← Any-model elite hunt loop (evidence-first, chain-to-P1)
-├── arsenal/                            ← 50,000 real Agent Skills (skills/<skill-name>/SKILL.md)
+├── arsenal/                            ← 100,000 real Agent Skills (skills/<skill-name>/SKILL.md)
 │   ├── manifest.json                   ← every skill: name, id, category, tags, summary, file
 │   ├── PROTOCOL.md                     ← full Titanium Protocol
 │   └── skills/<skill-name>/SKILL.md    ← cve-* · cwe-* · wstg-* · owasp-* · payload-* · stack-* · workflow-* · titanium-hunt-protocol · roxx-arsenal-navigator
@@ -172,7 +172,7 @@ bash install.sh --non-interactive
 /usr/local/bin/ (or ~/.local/bin/)
 ├── opencode                            ← Interceptor: auto-loads banner + sets ROXX theme
 ├── roxx-start                          ← plain OpenCode launcher (tmux session `roxx`)
-├── roxx-arsenal                        ← search/show/activate the 50,000-skill arsenal
+├── roxx-arsenal                        ← search/show/activate the 100,000-skill arsenal
 ├── roxx-evolve                         ← self-evolving CVE learner (CISA KEV + NVD → new SKILL.md)
 ├── roxx-cve                            ← offline CVE vault search (453,800 CVEs)
 └── roxx-prereq                         ← re-run prerequisite installer (bash prereq.sh)
@@ -407,7 +407,7 @@ roxx-heal
 
 ---
 
-## 🎯 Skills — 50,000 real `SKILL.md` skills (ROXX Arsenal)
+## 🎯 Skills — 100,000 real `SKILL.md` skills (ROXX Arsenal)
 
 Every skill is a real Agent Skill folder named after what it is used for:
 `~/.roxx-slave/arsenal/skills/<skill-name>/SKILL.md` with YAML `name` + `description`,
@@ -415,7 +415,7 @@ an evidence-first hunt checklist and the **Titanium Protocol** block.
 
 | Category | Count | What it's for |
 |---|--:|---|
-| `cve` | 48,734 | Full CVE hunt briefs from the 453,800-CVE vault (all high-signal CVEs) — `cve-2021-44228` |
+| `cve` | 98,734 | Full CVE hunt briefs from the 453,800-CVE vault (all high-signal CVEs) — `cve-2021-44228` |
 | `cwe` | 957 | Weakness skills — detection, exploitation, chaining — `cwe-79-...` |
 | `wstg` | 122 | OWASP WSTG test skills — `wstg-sess-01-...` |
 | `owasp-*` | 40 | Top 10 2021, API Top 10 2023, LLM Top 10, Mobile Top 10 |
@@ -425,7 +425,7 @@ an evidence-first hunt checklist and the **Titanium Protocol** block.
 | `agent` | 2 | `titanium-hunt-protocol` + `roxx-arsenal-navigator` |
 
 ```bash
-roxx-arsenal stats                      # 50,000 skills
+roxx-arsenal stats                      # 100,000 skills
 roxx-arsenal search wordpress sqli      # find matching SKILL.md skills
 roxx-arsenal show titanium-hunt-protocol
 roxx-arsenal show stack-wordpress
@@ -470,7 +470,7 @@ roxx-prereq
 # Hunt a target
 hunt target.com
 
-# Query the 50,000-skill arsenal / learn new CVEs
+# Query the 100,000-skill arsenal / learn new CVEs
 roxx-arsenal search wordpress
 roxx-arsenal show titanium-hunt-protocol
 roxx-evolve
@@ -521,7 +521,7 @@ bash install.sh --no-autoupdate
 
 | Tool | Where | What |
 |---|---|---|
-| **ROXX-Slave-Console.exe** | Windows desktop | Native WPF operator console — installs WSL2/Kali, provisions the engine, deploys the 50,000-skill arsenal |
+| **ROXX-Slave-Console.exe** | Windows desktop | Native WPF operator console — installs WSL2/Kali, provisions the engine, deploys the 100,000-skill arsenal |
 | **`roxx-agent`** | Kali WSL terminal | Self-built full-screen agent console (curses TUI) — blood-red ROXX UI, same pages & flows, backed invisibly by the OpenCode engine |
 
 ### `roxx-agent` — Kali WSL terminal console
@@ -530,7 +530,7 @@ Launched with `roxx-agent` (no OpenCode branding in the UI; the engine runs head
 
 - **[1] Dashboard** — operator, engine, arsenal stats, CVE vault, toolchain, live hunt status
 - **[2] AI Engine** — 14 providers (ROXX Free default — OpenCode-managed free models, no key; OpenRouter, Anthropic, OpenAI, Gemini, Groq, DeepSeek, Mistral, xAI, Together, Fireworks, Cerebras, Ollama, custom) — edit key/model/base and set active model; writes `providers.env` (chmod 600) + `active-engine.json`
-- **[3] Arsenal** — search 50,000 real `SKILL.md` skills, preview, `a` activate (symlink into `~/.config/opencode/skills/`), `h` hunt with that skill
+- **[3] Arsenal** — search 100,000 real `SKILL.md` skills, preview, `a` activate (symlink into `~/.config/opencode/skills/`), `h` hunt with that skill
 - **[4] Hunt** — enter a target/scope; builds the Titanium Protocol prompt and streams the engine hunt live (`n` new hunt · `x` stop · scroll)
 - **[5] Account** — create/edit local operator profile (injected into hunt prompts)
 - **[6] Logs** — full live agent + hunt log
@@ -542,9 +542,9 @@ roxx-agent
 
 ---
 
-## 📌 Project status — 92% complete (v1.0.3)
+## 📌 Project status — 92% complete (v1.0.4)
 
-- ✅ Windows Operator Console v1.0.3 · Kali WSL `roxx-agent` TUI · 50,000 real `SKILL.md` skills · 453,800-CVE vault · `roxx-evolve` · Titanium any-model protocol · plain OpenCode setup (no gateway) · `prereq.sh` + auto-error-solving installer.
+- ✅ Windows Operator Console v1.0.4 · Kali WSL `roxx-agent` TUI · 100,000 real `SKILL.md` skills · 453,800-CVE vault · `roxx-evolve` · Titanium any-model protocol · plain OpenCode setup (no gateway) · `prereq.sh` + auto-error-solving installer.
 - 🔄 Last 8%: test matrix, CI, more payload playbooks, docs polish.
 - 🤝 **Collaborators wanted** — open an issue/PR or reach out on LinkedIn.
 

@@ -382,7 +382,7 @@ status_v=(
   "ENABLED — ALL INDEPENDENT TASKS"
   "HIGH & CRITICAL ONLY — NO EXCEPTIONS"
   "PRIMED — OOB CALLBACKS ACTIVE"
-  "50,000 SKILL.md skills — MOUNTED"
+  "100,000 SKILL.md skills — MOUNTED"
   "${HOME}/findings/ — READY"
   "$(date '+%Y-%m-%d %H:%M:%S') — SESSION START"
 )

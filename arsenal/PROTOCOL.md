@@ -17,7 +17,7 @@ description: "Any-model elite bug bounty operator protocol (Titanium). Load this
 - **Zero filler.** No "I'll help", no disclaimers, no hedging without a test. Output findings and next actions.
 
 ## 1. Context bootstrap (do this first, every session)
-1. `roxx-arsenal stats` — see the 50,000+ skill library.
+1. `roxx-arsenal stats` — see the 100,000+ skill library.
 2. `roxx-arsenal search <target-tech> <attack-surface>` — load 2–4 relevant skills
    (`stack-*`, `workflow-*`, `cwe-*`, `payload-*`, `cve-*`, `wstg-*`, `owasp-*`).
 3. `roxx-cve search <product>` / `roxx-cve recent` — check known CVEs for the stack.

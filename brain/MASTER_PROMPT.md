@@ -47,7 +47,7 @@ Full protocol: `~/.roxx-slave/brain/TITANIUM_PROTOCOL.md` (`roxx-arsenal show ti
 
 Load skills before testing:
 ```bash
-roxx-arsenal stats                        # 50,000 real SKILL.md skills
+roxx-arsenal stats                        # 100,000 real SKILL.md skills
 roxx-arsenal search <tech> <surface>      # find matching skills
 roxx-arsenal show <name>                  # read the full SKILL.md
 roxx-arsenal activate <name>              # auto-load into OpenCode skills

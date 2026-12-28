@@ -20,7 +20,7 @@
 #   ├── opencode config                  → ~/.config/opencode/opencode.jsonc
 #   ├── ROXX theme                       → ~/.config/opencode/themes/roxx.json
 #   ├── target-code-automation skill     → ~/.config/opencode/skills/ (SKILL.md + engine.py)
-#   ├── ROXX Arsenal (50,000 SKILL.md skills) → ~/.roxx-slave/arsenal/ + roxx-arsenal CLI
+#   ├── ROXX Arsenal (100,000 SKILL.md skills) → ~/.roxx-slave/arsenal/ + roxx-arsenal CLI
 #   ├── Titanium Protocol (any model)    → ~/.roxx-slave/brain/TITANIUM_PROTOCOL.md
 #   ├── roxx-agent (Kali WSL TUI console) → ~/.local/bin/roxx-agent (backed by OpenCode)
 #   ├── plugin deps (@opencode-ai/plugin)→ ~/.config/opencode/node_modules/
@@ -735,7 +735,7 @@ cp "$SCRIPT_DIR/skills/target-code-automation/engine.py" \
 chmod +x "$OC_CONFIG/skills/target-code-automation/engine.py"
 log "target-code-automation skill (SKILL.md + engine.py) deployed ✓"
 
-# ROXX Arsenal — 50,000 real SKILL.md skills + any-model Titanium Protocol
+# ROXX Arsenal — 100,000 real SKILL.md skills + any-model Titanium Protocol
 ARSENAL_DIR="$SLAVE_DIR/arsenal"
 if [[ -d "$SCRIPT_DIR/arsenal" ]]; then
   mkdir -p "$ARSENAL_DIR/skills" "$HOME/.local/bin" "$OC_CONFIG/skills"
@@ -770,9 +770,9 @@ PYMERGE
     mkdir -p "$OC_CONFIG/skills/$_s"
     cp -f "$ARSENAL_DIR/skills/$_s/SKILL.md" "$OC_CONFIG/skills/$_s/SKILL.md"
   done
-  log "ROXX Arsenal (50,000 real SKILL.md skills) + Titanium Protocol + CLIs deployed ✓"
+  log "ROXX Arsenal (100,000 real SKILL.md skills) + Titanium Protocol + CLIs deployed ✓"
 else
-  warn "arsenal/ missing from repo — skipping 50k-skill library"
+  warn "arsenal/ missing from repo — skipping 100k-skill library"
 fi
 
 # ROXX AGENT — self-branded Kali WSL terminal operator console (backed by OpenCode engine)
@@ -1266,7 +1266,7 @@ fi
 if [[ ! -x "$HOME/.local/bin/roxx-agent" && -f "$SCRIPT_DIR/agent/roxx-agent.py" ]]; then
   cp -f "$SCRIPT_DIR/agent/roxx-agent.py" "$HOME/.local/bin/roxx-agent" && chmod +x "$HOME/.local/bin/roxx-agent" && _auto_fixed=1
 fi
-if [[ $(find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null | wc -l) -lt 50000 && -d "$SCRIPT_DIR/arsenal/skills" ]]; then
+if [[ $(find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null | wc -l) -lt 100000 && -d "$SCRIPT_DIR/arsenal/skills" ]]; then
   warn "arsenal incomplete — re-copying skills"
   mkdir -p "$SLAVE_DIR/arsenal/skills"
   cp -a "$SCRIPT_DIR/arsenal/skills/." "$SLAVE_DIR/arsenal/skills/" 2>/dev/null || true
@@ -1317,7 +1317,7 @@ fi
 # session autostart / agent sanity
 [[ -x "$HOME/.local/bin/roxx-agent" ]] && log "roxx-agent         → $(command -v roxx-agent 2>/dev/null || echo "$HOME/.local/bin/roxx-agent") ✓" || warn "roxx-agent missing — will be repaired on next roxx-heal"
 _skill_count=$(find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')
-[[ "$_skill_count" -ge 50000 ]] && log "Arsenal            → ${_skill_count} real SKILL.md skills ✓" || warn "Arsenal → ${_skill_count} skills (expected 50000) — run roxx-heal"
+[[ "$_skill_count" -ge 100000 ]] && log "Arsenal            → ${_skill_count} real SKILL.md skills ✓" || warn "Arsenal → ${_skill_count} skills (expected 100000) — run roxx-heal"
 command -v tmux &>/dev/null && log "tmux               → $(tmux -V) ✓" || warn "tmux missing — re-run: bash prereq.sh"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1331,7 +1331,7 @@ printf "${BR}╚═════════════════════�
 log "OpenCode config   → $OC_CONFIG/opencode.jsonc"
 log "Theme             → $OC_CONFIG/themes/roxx.json"
 log "Skills            → $OC_CONFIG/skills/"
-log "Arsenal           → $SLAVE_DIR/arsenal/ (50,000 real SKILL.md skills)"
+log "Arsenal           → $SLAVE_DIR/arsenal/ (100,000 real SKILL.md skills)"
 log "Titanium Protocol → $BRAIN_DIR/TITANIUM_PROTOCOL.md (any model)"
 log "roxx-agent        → ~/.local/bin/roxx-agent (Kali WSL terminal console)"
 log "Brain             → $BRAIN_DIR/"

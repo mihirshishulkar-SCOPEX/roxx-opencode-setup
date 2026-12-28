@@ -5,7 +5,7 @@ ROXX'S SLAVE — KALI WSL OPERATOR CONSOLE (roxx-agent)
 Self-branded terminal agent screen. No OpenCode branding in the UI — the
 OpenCode engine runs invisibly behind `engine_run` (headless `run -m ... --auto`).
 
-Pages: [1] Dashboard · [2] AI Engine · [3] Arsenal (50,000 SKILL.md) · [4] Hunt
+Pages: [1] Dashboard · [2] AI Engine · [3] Arsenal (100,000 SKILL.md) · [4] Hunt
        [5] Account · [6] Logs  + live console dock.
 
 Dependencies: Python 3 stdlib only (curses).
@@ -495,7 +495,7 @@ class App:
             op_line,
             f"Target / scope: {target}",
             obj,
-            f"Environment: {os_name()} (Kali WSL). ROXX arsenal at {ARSENAL} — 50,000 real SKILL.md skills.",
+            f"Environment: {os_name()} (Kali WSL). ROXX arsenal at {ARSENAL} — 100,000 real SKILL.md skills.",
             "Use `roxx-arsenal search <terms>` and `roxx-arsenal show <name>` to load relevant skills before probing.",
             "Use `roxx-cve search <product>` for the 453,800-CVE vault. Use `roxx-evolve` to learn new CVEs.",
             "Run the Titanium loop: OBSERVE -> HYPOTHESIZE -> PROBE -> VERIFY -> CHAIN -> ADAPT -> REPORT.",
@@ -887,7 +887,7 @@ class UI:
         lines_r3 = [
             "[h] Hunt a target",
             "[e] AI engine & keys",
-            "[a] Search 50,000 skills",
+            "[a] Search 100,000 skills",
             "[5] Create operator account",
         ]
         top = y0
@@ -1254,7 +1254,7 @@ class UI:
             elif ch == curses.KEY_END:
                 st["idx"] = max(0, len(res) - 1)
             elif ch == "/":
-                q = self.modal_input("ARSENAL · SEARCH 50,000 SKILLS", [("Query", st.get("query", ""), False)],
+                q = self.modal_input("ARSENAL · SEARCH 100,000 SKILLS", [("Query", st.get("query", ""), False)],
                                      note="Examples: log4j · wordpress sqli · jwt oauth · cwe-79 · titanium-hunt-protocol · workflow recon")
                 if q is not None:
                     st["query"] = q[0].strip()

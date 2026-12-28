@@ -24,7 +24,7 @@
 - **`roxx-start`** = plain OpenCode launcher in tmux session `roxx` (no gateway, no wrapper stack).
 - **Old-script cleanup:** installer wipes old `roxx-*` from `scripts/`, `~/.local/bin`, `/usr/local/bin`, legacy gateway remnants, strips + re-appends aliases.
 - **Agent (`agent/roxx-agent.py`):** default ROXX Free (OpenCode-managed free models, no key) + optional providers; legacy gateway provider removed.
-- **Arsenal:** 50,000 real `SKILL.md` skills (v4.0.0, 48,734 CVE briefs) in `arsenal/`.
+- **Arsenal:** 100,000 real `SKILL.md` skills (v5.0.0, 98,734 CVE briefs) in `arsenal/`.
 
 ## Quick start
 

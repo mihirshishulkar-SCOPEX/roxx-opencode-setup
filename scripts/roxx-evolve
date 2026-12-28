@@ -44,11 +44,11 @@ def get(url, timeout=30):
 def load_man():
     if not os.path.exists(MAN):
         os.makedirs(ARS, exist_ok=True)
-        return {"name": "ROXX Arsenal", "version": "3.0.0", "format": "agent-skills", "total": 0, "counts": {}, "entries": []}
+        return {"name": "ROXX Arsenal", "version": "5.0.0", "format": "agent-skills", "total": 0, "counts": {}, "entries": []}
     try:
         return json.load(open(MAN, encoding="utf-8"))
     except Exception:
-        return {"name": "ROXX Arsenal", "version": "3.0.0", "format": "agent-skills", "total": 0, "counts": {}, "entries": []}
+        return {"name": "ROXX Arsenal", "version": "5.0.0", "format": "agent-skills", "total": 0, "counts": {}, "entries": []}
 
 
 def save_man(man):
@@ -167,7 +167,7 @@ def add_records(records, check=False):
                                "category": "cve", "tags": tags, "summary": summary, "file": f"skills/{name}/SKILL.md"})
     man["total"] = len(man["entries"])
     man["counts"]["cve"] = man["counts"].get("cve", 0) + len(new)
-    man["version"] = "3.0.0"
+    man["version"] = "5.0.0"
     man["format"] = "agent-skills"
     save_man(man)
     return len(new), len(man["entries"])
