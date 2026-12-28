@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# roxx-heal — repair everything, then drop into the ROXX Starter UI loop.
+exec bash "$HOME/.roxx-slave/scripts/roxx-healer.sh" "$@"

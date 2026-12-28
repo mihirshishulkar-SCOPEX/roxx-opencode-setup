@@ -18,6 +18,16 @@ ok()   { printf "${G}[HEALED]${NC} %s\n" "$*" | tee /dev/fd/3; }
 warn() { printf "${Y}[WARN]${NC}  %s\n"  "$*" | tee /dev/fd/3; }
 bad()  { printf "${R}[FAIL]${NC}  %s\n"  "$*" | tee /dev/fd/3; }
 exec 3>/dev/tty 2>/dev/null || exec 3>/dev/null
+exec 4</dev/tty 2>/dev/null || exec 4</dev/null
+# ROXX_HEALER_UI: --ui skip repairs, --no-ui never show menu
+ROXX_UI_MODE="auto"; ROXX_UI_ARGS=()
+for _a in "$@"; do
+  case "$_a" in
+    --ui) ROXX_UI_MODE="force" ;;
+    --no-ui) ROXX_UI_MODE="never" ;;
+    *) ROXX_UI_ARGS+=("$_a") ;;
+  esac
+done
 
 # ── DETECT ENVIRONMENT ────────────────────────────────────────────────
 IS_ROOT=0; [[ "$(id -u)" == "0" ]] && IS_ROOT=1
@@ -439,25 +449,182 @@ fix_ssl() {
 }
 
 # ══════════════════════════════════════════════════════
-# RUN ALL FIXES IN ORDER
+# ROXX STARTER UI — looped inside the repair script
 # ══════════════════════════════════════════════════════
-echo "[$(date '+%F %T')] Running all healers..."
+_ui_print() { printf '%s\n' "$*" >&3 2>/dev/null || printf '%s\n' "$*"; }
+_ui_clear() { printf '\033[2J\033[H' >&3 2>/dev/null || true; }
 
-fix_dns
-fix_ssl
-fix_core_tools
-fix_package_manager
-fix_path
-fix_python
-fix_go
-fix_node
-fix_opencode
-fix_opencode_wrapper
-fix_permissions
-fix_cron
-fix_shell_rc
-fix_wsl
+_ui_run() {
+  # Run a child command directly on the user's terminal (stdin+stdout+stderr on /dev/tty)
+  local _rc=0
+  if [[ -r /dev/tty && -w /dev/tty ]]; then
+    "$@" </dev/tty >/dev/tty 2>&1 || _rc=$?
+  else
+    "$@" 2>&1 || _rc=$?
+  fi
+  return $_rc
+}
 
-echo ""
-echo "[$(date '+%F %T')] ☠ MEGA HEALER COMPLETE. All systems nominal."
-echo "══════════════════════════════════════════════════════"
+_ui_has_tty() {
+  if [[ "$ROXX_UI_MODE" == "never" ]]; then return 1; fi
+  if [[ "$ROXX_UI_MODE" == "force" ]]; then
+    [[ -r /dev/tty && -w /dev/tty ]] && return 0
+    echo "[UI] --ui requested but no TTY (non-interactive session) — exiting."
+    return 1
+  fi
+  [[ -r /dev/tty && -w /dev/tty ]] || return 1
+  return 0
+}
+
+_ui_agent() {
+  if [[ -x "$HOME/.local/bin/roxx-agent" ]]; then
+    _ui_run "$HOME/.local/bin/roxx-agent"
+  elif [[ -f "$HOME/.roxx-slave/agent/roxx-agent.py" ]]; then
+    _ui_run python3 "$HOME/.roxx-slave/agent/roxx-agent.py"
+  else
+    _ui_print "  roxx-agent not installed yet — running repair first..."
+    _ui_run bash "$HOME/.roxx-slave/scripts/roxx-healer.sh" --no-ui
+    if [[ -f "$HOME/.roxx-slave/agent/roxx-agent.py" ]]; then
+      _ui_run python3 "$HOME/.roxx-slave/agent/roxx-agent.py"
+    else
+      _ui_print "  roxx-agent still missing. Try: bash ~/.roxx-slave/repo/install.sh --autoupdate"
+      _ui_run bash -c 'read -r -p "  Press Enter to return to menu..." _'
+    fi
+  fi
+}
+
+starter_ui() {
+  _ui_has_tty || return 0
+  local _choice=""
+  while true; do
+    _ui_clear
+    _ui_print "╔══════════════════════════════════════════════════════════════╗"
+    _ui_print "║        ROXX'S SLAVE — STARTER UI  (auto-repair loop)         ║"
+    _ui_print "╚══════════════════════════════════════════════════════════════╝"
+    _ui_print ""
+    _ui_print "  [1] Launch roxx-agent      — Kali WSL operator console"
+    _ui_print "  [2] Launch OpenCode (ROXX) — coding agent (ROXX theme)"
+    _ui_print "  [3] Hunt a target          — hunt <domain>"
+    _ui_print "  [4] Repair everything now  — re-run mega healer"
+    _ui_print "  [5] ROXX status            — tools, engine, arsenal, dashboard"
+    _ui_print "  [6] Start live dashboard"
+    _ui_print "  [7] Check for updates      — pull latest GitHub release"
+    _ui_print "  [q] Quit"
+    _ui_print ""
+    printf '  roxx > ' >&3 2>/dev/null || printf '  roxx > '
+    if ! IFS= read -r -u 4 _choice 2>/dev/null; then
+      # stdin closed / non-interactive
+      _ui_print ""
+      break
+    fi
+    case "$_choice" in
+      1)
+        _ui_agent
+        ;;
+      2)
+        if command -v opencode &>/dev/null; then
+          _ui_run opencode
+        else
+          _ui_print "  opencode not found — run repair (option 4) or: bash ~/.roxx-slave/repo/install.sh --autoupdate"
+          _ui_run bash -c 'read -r -p "  Press Enter..." _'
+        fi
+        ;;
+      3)
+        _ui_print ""
+        printf '  Target domain: ' >&3 2>/dev/null || printf '  Target domain: '
+        local _tgt=""
+        IFS= read -r -u 4 _tgt 2>/dev/null || _tgt=""
+        _tgt="${_tgt// /}"
+        if [[ -n "$_tgt" ]]; then
+          if [[ -f "$HOME/.roxx-slave/scripts/hunt.sh" ]]; then
+            _ui_run bash "$HOME/.roxx-slave/scripts/hunt.sh" "$_tgt"
+          else
+            _ui_print "  hunt.sh missing — run repair first."
+            _ui_run bash -c 'read -r -p "  Press Enter..." _'
+          fi
+        fi
+        ;;
+      4)
+        _ui_print ""
+        _ui_print "  Re-running mega healer (log: ~/.roxx-slave/heal.log)..."
+        bash "$HOME/.roxx-slave/scripts/roxx-healer.sh" --no-ui </dev/null >/dev/null 2>&1 || true
+        _ui_print "  Repair pass complete."
+        _ui_run bash -c 'read -r -p "  Press Enter to return to menu..." _'
+        ;;
+      5)
+        _ui_print ""
+        _ui_print "  ── ROXX STATUS ──────────────────────────────────────────"
+        _ui_print "  Engine:   $(cat "$HOME/.roxx-slave/active-engine.json" 2>/dev/null | tr -d '\n' | cut -c1-160)"
+        _ui_print "  opencode: $(command -v opencode 2>/dev/null || echo missing)"
+        _ui_print "  agent:    $([[ -x "$HOME/.local/bin/roxx-agent" ]] && echo "$HOME/.local/bin/roxx-agent" || echo missing)"
+        _ui_print "  arsenal:  $(find "$HOME/.roxx-slave/arsenal/skills" -name SKILL.md 2>/dev/null | wc -l | tr -d ' ') skills"
+        _ui_print "  findings: $(ls "$HOME/findings" 2>/dev/null | wc -l | tr -d ' ') entries"
+        _ui_print "  healer:   $HOME/.roxx-slave/scripts/roxx-healer.sh"
+        _ui_print "  log:      $HOME/.roxx-slave/heal.log"
+        _ui_print "  ─────────────────────────────────────────────────────────"
+        _ui_run bash -c 'read -r -p "  Press Enter to return to menu..." _'
+        ;;
+      6)
+        local _dash="$HOME/findings/dashboard/start_dashboard.sh"
+        if [[ -f "$_dash" ]]; then
+          _ui_run bash "$_dash" "$HOME/findings"
+        else
+          _ui_print "  Dashboard launcher missing — run repair (option 4)."
+          _ui_run bash -c 'read -r -p "  Press Enter..." _'
+        fi
+        ;;
+      7)
+        if [[ -f "$HOME/.roxx-slave/repo/install.sh" ]]; then
+          _ui_run bash "$HOME/.roxx-slave/repo/install.sh" --autoupdate
+        else
+          _ui_print "  Update script missing: $HOME/.roxx-slave/repo/install.sh"
+          _ui_run bash -c 'read -r -p "  Press Enter..." _'
+        fi
+        ;;
+      q|Q|quit|exit|9)
+        _ui_print ""
+        _ui_print "  Stay dangerous. ☠"
+        break
+        ;;
+      "")
+        ;;
+      *)
+        _ui_print "  Unknown option '$_choice' — choose 1-7 or q."
+        sleep 0.4
+        ;;
+    esac
+  done
+}
+
+
+
+# ══════════════════════════════════════════════════════
+# STARTUP: repairs → starter UI loop
+# ══════════════════════════════════════════════════════
+if [[ "$ROXX_UI_MODE" == "force" ]]; then
+  echo "[$(date '+%F %T')] --ui: opening ROXX Starter UI (skipping full repair pass)"
+  starter_ui
+else
+  echo "[$(date '+%F %T')] Running all healers..."
+
+  fix_dns
+  fix_ssl
+  fix_core_tools
+  fix_package_manager
+  fix_path
+  fix_python
+  fix_go
+  fix_node
+  fix_opencode
+  fix_opencode_wrapper
+  fix_permissions
+  fix_cron
+  fix_shell_rc
+  fix_wsl
+
+  echo ""
+  echo "[$(date '+%F %T')] ☠ MEGA HEALER COMPLETE. All systems nominal."
+  echo "══════════════════════════════════════════════════════"
+  printf '\n[HEALED] All systems nominal — opening ROXX Starter UI...\n' >&3 2>/dev/null || true
+  starter_ui
+fi

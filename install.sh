@@ -22,7 +22,7 @@
 #   ├── opencode config                  → ~/.config/opencode/opencode.jsonc
 #   ├── ROXX theme                       → ~/.config/opencode/themes/roxx.json
 #   ├── target-code-automation skill     → ~/.config/opencode/skills/ (SKILL.md + engine.py)
-#   ├── ROXX Arsenal (10,766 SKILL.md skills) → ~/.roxx-slave/arsenal/ + roxx-arsenal CLI
+#   ├── ROXX Arsenal (50,000 SKILL.md skills) → ~/.roxx-slave/arsenal/ + roxx-arsenal CLI
 #   ├── Titanium Protocol (any model)    → ~/.roxx-slave/brain/TITANIUM_PROTOCOL.md
 #   ├── roxx-agent (Kali WSL TUI console) → ~/.local/bin/roxx-agent (backed by OpenCode)
 #   ├── plugin deps (@opencode-ai/plugin)→ ~/.config/opencode/node_modules/
@@ -266,14 +266,20 @@ nuke_old() {
   rm -rf "$BRAIN_DIR"
   printf "${BG}[+]${NC} brain/ wiped\n"
 
-  # Scripts
-  rm -f "$SCRIPTS_DIR/roxx-banner" \
-        "$SCRIPTS_DIR/roxx-banner.sh" \
-        "$SCRIPTS_DIR/roxx-healer.sh" \
+  # Scripts — remove ALL older ROXX script versions before upgrading
+  rm -f "$SCRIPTS_DIR"/roxx-* \
         "$SCRIPTS_DIR/hunt.sh" \
         "$SCRIPTS_DIR/iot-hunt.sh" \
-        "$SCRIPTS_DIR/opencode-wrapper.sh"
-  printf "${BG}[+]${NC} scripts/ wiped\n"
+        "$SCRIPTS_DIR/opencode-wrapper.sh" 2>/dev/null || true
+  # Old roxx binaries/scripts installed in ~/.local/bin and /usr/local/bin
+  for _bin in /usr/local/bin "$HOME/.local/bin"; do
+    [[ -d "$_bin" ]] || continue
+    rm -f "$_bin"/roxx-arsenal "$_bin"/roxx-evolve "$_bin"/roxx-cve \
+          "$_bin"/roxx-agent "$_bin"/roxx-starter "$_bin"/roxx-heal \
+          "$_bin"/roxx-healer "$_bin"/roxx-healer.sh "$_bin"/roxx-banner \
+          "$_bin"/roxx-start "$_bin"/roxx-update 2>/dev/null || true
+  done
+  printf "${BG}[+]${NC} old scripts + old roxx binaries wiped (scripts/, ~/.local/bin, /usr/local/bin)\n"
 
   # Live dashboard (reinstalled in STEP 8)
   rm -rf "$FINDINGS_DIR/dashboard"
@@ -297,6 +303,8 @@ nuke_old() {
   # System-wide banner + old wrappers + roxx-start + omniroute bridge
   rm -f /usr/local/bin/roxx-banner \
         "$HOME/.local/bin/roxx-banner" \
+        "$HOME/.local/bin"/roxx-* \
+        /usr/local/bin/roxx-* \
         /usr/local/bin/opencode \
         "$HOME/.local/bin/opencode" \
         /usr/local/bin/roxx-start \
@@ -346,6 +354,45 @@ nuke_old() {
 
   printf "${BG}[✓]${NC} ${BD}Old setup fully nuked — installing fresh below...${NC}\n"
 }
+
+# ═══════════════════════════════════════════════════════════════════════════
+# PREREQUISITES GATE — interactive users must install prerequisites themselves
+# ═══════════════════════════════════════════════════════════════════════════
+_roxx_missing_prereqs() {
+  local _miss=()
+  local _c
+  for _c in git curl wget tmux python3 pip3 node npm; do
+    command -v "$_c" &>/dev/null || _miss+=("$_c")
+  done
+  # pip3 may be python3 -m pip
+  if [[ " ${_miss[*]} " == *" pip3 "* ]] && python3 -m pip --version &>/dev/null; then
+    _miss=("${_miss[@]/pip3/}")
+  fi
+  # drop empty entries
+  local _out=()
+  for _c in "${_miss[@]}"; do [[ -n "$_c" ]] && _out+=("$_c"); done
+  printf '%s' "${_out[*]:-}"
+}
+
+if ! $NON_INTERACTIVE; then
+  _MISSING="$(_roxx_missing_prereqs)"
+  if [[ -n "$_MISSING" ]]; then
+    printf "\n${BR}╔══════════════════════════════════════════════════════════╗${NC}\n"
+    printf "${BR}║${NC}  ${BD}${W}PREREQUISITES MISSING:${NC} ${YLW}%s${NC}\n" "$_MISSING"
+    printf "${BR}╚══════════════════════════════════════════════════════════╝${NC}\n\n"
+    printf "  ROXX no longer installs system prerequisites for you (interactive mode).\n"
+    printf "  Install them yourself first, then re-run this installer.\n\n"
+    printf "  ${BD}Debian / Ubuntu / Kali WSL:${NC}\n"
+    printf "    sudo apt-get update && sudo apt-get install -y \\\n"
+    printf "      git curl wget tmux python3 python3-pip python3-venv build-essential jq unzip xz-utils\n\n"
+    printf "  ${BD}Node.js 20 (via nvm):${NC}\n"
+    printf "    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash\n"
+    printf "    source ~/.nvm/nvm.sh && nvm install 20 && nvm use 20\n\n"
+    printf "  ${BD}Then re-run:${NC}  bash install.sh\n\n"
+    printf "  (Non-interactive deploys with --non-interactive still auto-install dependencies.)\n\n"
+    exit 1
+  fi
+fi
 
 if $DO_NUKE; then
   nuke_old
@@ -544,7 +591,7 @@ cp "$SCRIPT_DIR/skills/target-code-automation/engine.py" \
 chmod +x "$OC_CONFIG/skills/target-code-automation/engine.py"
 log "target-code-automation skill (SKILL.md + engine.py) deployed ✓"
 
-# ROXX Arsenal — 10,000+ real SKILL.md skills + any-model Titanium Protocol
+# ROXX Arsenal — 50,000 real SKILL.md skills + any-model Titanium Protocol
 ARSENAL_DIR="$SLAVE_DIR/arsenal"
 if [[ -d "$SCRIPT_DIR/arsenal" ]]; then
   mkdir -p "$ARSENAL_DIR/skills" "$HOME/.local/bin" "$OC_CONFIG/skills"
@@ -579,7 +626,7 @@ PYMERGE
     mkdir -p "$OC_CONFIG/skills/$_s"
     cp -f "$ARSENAL_DIR/skills/$_s/SKILL.md" "$OC_CONFIG/skills/$_s/SKILL.md"
   done
-  log "ROXX Arsenal (10,000+ real SKILL.md skills) + Titanium Protocol + CLIs deployed ✓"
+  log "ROXX Arsenal (50,000 real SKILL.md skills) + Titanium Protocol + CLIs deployed ✓"
 else
   warn "arsenal/ missing from repo — skipping 10k skill library"
 fi
@@ -614,6 +661,15 @@ cp "$SCRIPT_DIR/scripts/roxx-banner"    "$SCRIPTS_DIR/roxx-banner"
 cp "$SCRIPT_DIR/scripts/roxx-healer.sh" "$SCRIPTS_DIR/roxx-healer.sh"
 cp "$SCRIPT_DIR/scripts/hunt.sh"        "$SCRIPTS_DIR/hunt.sh"
 chmod +x "$SCRIPTS_DIR/roxx-banner" "$SCRIPTS_DIR/roxx-healer.sh" "$SCRIPTS_DIR/hunt.sh"
+# roxx-heal + roxx-starter wrappers (starter UI looped inside roxx-healer.sh)
+for _w in roxx-heal roxx-starter; do
+  if [[ -f "$SCRIPT_DIR/scripts/$_w" ]]; then
+    cp -f "$SCRIPT_DIR/scripts/$_w" "$SCRIPTS_DIR/$_w"
+    cp -f "$SCRIPT_DIR/scripts/$_w" "$HOME/.local/bin/$_w"
+    chmod +x "$SCRIPTS_DIR/$_w" "$HOME/.local/bin/$_w"
+  fi
+done
+log "roxx-heal + roxx-starter installed (Starter UI loop) ✓"
 
 # Install banner system-wide so opencode wrapper finds it
 if [[ $IS_ROOT -eq 1 ]] || { [[ -w /usr/local/bin ]] 2>/dev/null; }; then
@@ -681,6 +737,7 @@ ALIASES_BLOCK="
 # ── ROXX'S SLAVE — aliases (auto-added by installer) ──────────────────
 alias hunt='bash \$HOME/.roxx-slave/scripts/hunt.sh'
 alias roxx-heal='bash \$HOME/.roxx-slave/scripts/roxx-healer.sh'
+alias roxx-starter='bash \$HOME/.roxx-slave/scripts/roxx-healer.sh --ui'
 alias roxx-banner='bash \$HOME/.roxx-slave/scripts/roxx-banner'
 alias roxx-update='bash \$HOME/.roxx-slave/repo/install.sh --autoupdate'
 alias roxx-arsenal='\$HOME/.local/bin/roxx-arsenal'
@@ -693,12 +750,13 @@ export OPENCODE_THEME=roxx
 
 for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
   [[ -f "$RC" ]] || continue
-  if ! grep -q "ROXX'S SLAVE — aliases" "$RC" 2>/dev/null; then
-    echo "$ALIASES_BLOCK" >> "$RC"
-    log "Aliases added to $RC ✓"
-  else
-    log "$RC already has aliases ✓"
+  # Always remove any previous ROXX block (old script versions) and re-append the fresh one
+  if grep -q "ROXX'S SLAVE — aliases" "$RC" 2>/dev/null; then
+    sed -i "/# ── ROXX'S SLAVE — aliases/,/# ──────────────────────────────────────────────────────────────────────/d" "$RC" 2>/dev/null || true
+    cp -f "$RC" "${RC}.roxx.bak" 2>/dev/null || true
   fi
+  echo "$ALIASES_BLOCK" >> "$RC"
+  log "Aliases refreshed (old removed) in $RC ✓"
 done
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1055,7 +1113,7 @@ printf "${BR}╚═════════════════════�
 log "OpenCode config   → $OC_CONFIG/opencode.jsonc"
 log "Theme             → $OC_CONFIG/themes/roxx.json"
 log "Skills            → $OC_CONFIG/skills/"
-log "Arsenal           → $SLAVE_DIR/arsenal/ (10,000+ real SKILL.md skills)"
+log "Arsenal           → $SLAVE_DIR/arsenal/ (50,000 real SKILL.md skills)"
 log "Titanium Protocol → $BRAIN_DIR/TITANIUM_PROTOCOL.md (any model)"
 log "roxx-agent        → ~/.local/bin/roxx-agent (Kali WSL terminal console)"
 log "Brain             → $BRAIN_DIR/"

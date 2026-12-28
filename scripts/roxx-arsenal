@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# roxx-arsenal — search the ROXX ARSENAL skill library (10,000+ real SKILL.md skills, offline).
+# roxx-arsenal — search the ROXX ARSENAL skill library (50,000 real SKILL.md skills, offline).
 # Usage: roxx-arsenal search <terms...> | show <name|ID> | list [category] | stats | random
 #        roxx-arsenal path <name> | activate <name> | deactivate <name> | categories
 set -euo pipefail

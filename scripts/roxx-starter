@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# ROXX STARTER UI — opens the interactive starter menu loop embedded in roxx-healer.sh.
+exec bash "$HOME/.roxx-slave/scripts/roxx-healer.sh" --ui "$@"

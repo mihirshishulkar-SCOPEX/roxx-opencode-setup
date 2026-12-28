@@ -7,7 +7,7 @@ with YAML frontmatter (`name`, `description`) and an any-model **Titanium Protoc
 arsenal/
   manifest.json                 # all skills: id, name, title, category, tags, summary, file
   PROTOCOL.md                   # full Titanium Hunt Protocol
-  skills/<skill-name>/SKILL.md  # 10,766 skills
+  skills/<skill-name>/SKILL.md  # 50,000 skills
 ```
 
 Categories: `agent` (protocol + navigator), `cwe`, `wstg`, `owasp-*`, `payload`, `stack`,
