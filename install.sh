@@ -309,8 +309,10 @@ _run_autoupdate_check() {
   fi
 
   local needs_update=false
+  local sync_tag=""
   if [[ -n "$remote_rel" && "$remote_rel" != "$local_rel" ]]; then
     needs_update=true
+    sync_tag="$remote_rel"
     log "[autoupdate] New GitHub release detected: ${local_rel:-none} → ${remote_rel}"
   elif [[ -n "$remote_sha" && "$remote_sha" != "$local_sha" ]]; then
     needs_update=true
@@ -322,8 +324,12 @@ _run_autoupdate_check() {
     exit 0
   fi
 
-  log "[autoupdate] Syncing latest release from GitHub..."
-  if _sync_repo_from_github "$remote_rel"; then
+  if [[ -n "$sync_tag" ]]; then
+    log "[autoupdate] Syncing release ${sync_tag} from GitHub..."
+  else
+    log "[autoupdate] Syncing latest main commit from GitHub..."
+  fi
+  if _sync_repo_from_github "$sync_tag"; then
     log "[autoupdate] Applying update via $REPO_DIR/install.sh..."
     exec bash "$REPO_DIR/install.sh" --config-only --non-interactive --already-updated
   else

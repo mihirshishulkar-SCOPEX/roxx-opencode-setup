@@ -30,7 +30,7 @@ bash install.sh    # real install with auto error solving
 ![OpenCode](https://img.shields.io/badge/OpenCode-v1.19+-red?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20WSL-black?style=flat-square)
 ![Auth](https://img.shields.io/badge/Auth-H1%20%7C%20Bugcrowd%20%7C%20Intigriti%20%7C%20Synack-cc0000?style=flat-square)
-![Arsenal](https://img.shields.io/badge/Arsenal-50%2C000%20real%20SKILL.md%20skills-cc0000?style=flat-square)
+![Arsenal](https://img.shields.io/badge/Arsenal-100%2C000%20real%20SKILL.md%20skills-cc0000?style=flat-square)
 ![Protocol](https://img.shields.io/badge/Protocol-Titanium%20%C2%B7%20any%20model-cc0000?style=flat-square)
 ![CVE Vault](https://img.shields.io/badge/CVE%20Vault-453%2C800%20CVEs-cc0000?style=flat-square)
 
