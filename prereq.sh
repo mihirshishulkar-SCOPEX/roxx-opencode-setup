@@ -107,7 +107,7 @@ apt_install() {
 install_system_packages() {
   step "System packages"
   local WANT=(git curl wget ca-certificates tmux python3 python3-pip python3-venv
-              build-essential jq unzip zip xz-utils gnupg lsb-release
+              build-essential jq unzip zip xz-utils gnupg lsb-release cron
               golang-go nmap sqlmap dnsutils iproute2)
   # only install what is actually missing (fast upgrades, no needless downloads)
   local PKGS=() p
@@ -123,6 +123,7 @@ install_system_packages() {
       dnsutils)           command -v dig &>/dev/null && continue ;;
       iproute2)           command -v ip &>/dev/null && continue ;;
       gnupg)              command -v gpg &>/dev/null && continue ;;
+      cron)               command -v crontab &>/dev/null && continue ;;
       xz-utils)           command -v xz &>/dev/null && continue ;;
       *)                  command -v "$p" &>/dev/null && continue ;;
     esac
@@ -225,7 +226,7 @@ done
 step "Verification"
 [[ -s "$HOME/.nvm/nvm.sh" ]] && source "$HOME/.nvm/nvm.sh" 2>/dev/null || true
 MISSING=()
-for c in git curl wget tmux python3 node npm jq unzip xz go; do
+for c in git curl wget tmux python3 node npm jq unzip xz go crontab; do
   if command -v "$c" >/dev/null 2>&1; then
     printf "  %-8s ✓ %s\n" "$c" "$(command -v "$c")"
   else

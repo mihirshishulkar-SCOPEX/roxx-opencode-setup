@@ -202,6 +202,7 @@ preflight_fix_ownership() {
   [[ $IS_ROOT -eq 1 || -z "$SUDO" ]] && return 0
   local _paths=(
     "$OC_CONFIG" "$SLAVE_DIR" "$BRAIN_DIR" "$SCRIPTS_DIR" "$FINDINGS_DIR" "$AGENTS_DIR"
+    "$HOME/.local/state/opencode" "$HOME/.cache/opencode"
     "$HOME/.gemini/config" "$HOME/tools" "$HOME/.gf" "$HOME/roxx-opencode-setup"
     "$HOME/.config/nuclei" "$HOME/.config/subfinder" "$HOME/.config/httpx"
     "$HOME/.config/katana" "$HOME/.config/h1"
@@ -459,6 +460,9 @@ nuke_old() {
     sed -i "/# ── ROXX'S SLAVE — aliases/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
     local _lgw_u="omni"; _lgw_u+="route"; _lgw_u="${_lgw_u^^}"
     sed -i "/# ── ROXX ${_lgw_u} GATEWAY/,/# ──────────────────────────/d" "$RC" 2>/dev/null || true
+    # Remove racy per-shell autostart hook (launched opencode behind the user's back)
+    sed -i "/# ── roxx session autostart/d" "$RC" 2>/dev/null || true
+    sed -i "/roxx-slave\/scripts\/open-session\.sh.*&>\/dev\/null & fi/d" "$RC" 2>/dev/null || true
     sed -i "/alias hunt=/d; /alias roxx-heal=/d; /alias roxx-banner=/d" "$RC" 2>/dev/null || true
     sed -i "/alias iot-hunt=/d; /alias rotate-ip=/d; /alias tor-rotate=/d; /alias oc=/d; /alias roxx-update=/d" "$RC" 2>/dev/null || true
     sed -i "/export OPENCODE_THEME=roxx/d" "$RC" 2>/dev/null || true
@@ -489,22 +493,23 @@ _roxx_missing_prereqs() {
 
 _MISSING="$(_roxx_missing_prereqs)"
 if [[ -n "$_MISSING" ]]; then
-  if $NON_INTERACTIVE; then
-    log "Missing prerequisites ($_MISSING) — auto-running separate prereq installer (non-interactive)..."
-    if [[ -f "$SCRIPT_DIR/prereq.sh" ]]; then
-      bash "$SCRIPT_DIR/prereq.sh" --yes || soft_fail "prereq.sh reported missing prerequisites: $_MISSING"
-    else
-      soft_fail "prereq.sh not found and prerequisites missing: $_MISSING"
-    fi
+  log "Missing prerequisites ($_MISSING) — auto-installing everything via prereq.sh..."
+  if [[ -f "$SCRIPT_DIR/prereq.sh" ]]; then
+    bash "$SCRIPT_DIR/prereq.sh" --yes || soft_fail "prereq.sh reported missing prerequisites: $_MISSING"
   else
-    printf "\n${BR}╔══════════════════════════════════════════════════════════╗${NC}\n"
-    printf "${BR}║${NC}  ${BD}${W}PREREQUISITES NOT INSTALLED YET:${NC} ${BY}%s${NC}\n" "$_MISSING"
-    printf "${BR}╚══════════════════════════════════════════════════════════╝${NC}\n\n"
-    printf "  Install ALL prerequisites with the separate command (run it yourself):\n\n"
-    printf "    ${BD}bash prereq.sh${NC}\n\n"
-    printf "  Then re-run the installer:\n\n"
-    printf "    ${BD}bash install.sh${NC}\n\n"
-    exit 1
+    soft_fail "prereq.sh not found and prerequisites missing: $_MISSING"
+  fi
+  export NVM_DIR="$HOME/.nvm"
+  [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh" 2>/dev/null || true
+  _nodebin="$(ls -d "$HOME/.nvm/versions/node"/*/bin 2>/dev/null | sort -V | tail -1 || true)"
+  [[ -n "$_nodebin" ]] && export PATH="$_nodebin:$PATH"
+  export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$HOME/go/bin:/usr/local/go/bin:$PATH"
+  hash -r 2>/dev/null || true
+  _STILL_MISSING="$(_roxx_missing_prereqs)"
+  if [[ -n "$_STILL_MISSING" ]]; then
+    warn "still missing after prereq.sh: $_STILL_MISSING (continuing with available tools)"
+  else
+    log "all prerequisites installed ✓"
   fi
 fi
 
@@ -608,31 +613,39 @@ step "STEP 1B — Hunt toolchain (auto-downloading all requirements)"
   export PATH="$PATH:$GOBIN:/usr/local/go/bin"
 
   # Go-based recon/attack tools — all downloaded in parallel
+  mkdir -p "$SLAVE_DIR" "$(dirname "$ERR_LOG")" 2>/dev/null || true
+  # Go-based recon/attack tools — name|package pairs (root packages have no
+  # /cmd suffix in recent releases), all downloaded in parallel
   GO_TOOLS=(
-    "github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest"
-    "github.com/projectdiscovery/httpx/cmd/httpx@latest"
-    "github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest"
-    "github.com/projectdiscovery/katana/cmd/katana@latest"
-    "github.com/ffuf/ffuf/v2/cmd/ffuf@latest"
-    "github.com/hahwul/dalfox/v2/cmd/dalfox@latest"
-    "github.com/tomnomnom/waybackurls@latest"
-    "github.com/lc/gau/v2/cmd/gau@latest"
-    "github.com/tomnomnom/anew@latest"
-    "github.com/tomnomnom/gf@latest"
-    "github.com/tomnomnom/qsreplace@latest"
-    "github.com/PentestPad/subzy/cmd/subzy@latest"
+    "subfinder|github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest"
+    "httpx|github.com/projectdiscovery/httpx/cmd/httpx@latest"
+    "nuclei|github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest"
+    "katana|github.com/projectdiscovery/katana/cmd/katana@latest"
+    "ffuf|github.com/ffuf/ffuf/v2@latest"
+    "dalfox|github.com/hahwul/dalfox/v2@latest"
+    "waybackurls|github.com/tomnomnom/waybackurls@latest"
+    "gau|github.com/lc/gau/v2/cmd/gau@latest"
+    "anew|github.com/tomnomnom/anew@latest"
+    "gf|github.com/tomnomnom/gf@latest"
+    "qsreplace|github.com/tomnomnom/qsreplace@latest"
+    "subzy|github.com/PentestPad/subzy@latest"
   )
-  for t in "${GO_TOOLS[@]}"; do
-    name="${t%%@*}"; name="${name##*/}"
+  for _entry in "${GO_TOOLS[@]}"; do
+    name="${_entry%%|*}"; pkg="${_entry#*|}"
     command -v "$name" &>/dev/null && { log "go: $name already present ✓"; continue; }
-    ( if retry timeout 300 go install "$t" &>/dev/null; then
+    ( if retry timeout 300 go install "$pkg" &>/dev/null; then
         log "go: downloaded+installed $name ✓"
       else
-        soft_fail "go install failed: $t"
-        warn "go install failed: $t (auto-retried; retry manually: go install $t)"
+        echo "[$(date '+%F %T')] go install failed: $pkg" >> "$ERR_LOG" 2>/dev/null || true
+        warn "go install failed: $pkg (auto-retried; retry manually: go install $pkg)"
+        touch "$SLAVE_DIR/.go-tool-failed"
       fi ) &
   done
   wait
+  if [[ -f "$SLAVE_DIR/.go-tool-failed" ]]; then
+    rm -f "$SLAVE_DIR/.go-tool-failed"
+    soft_fail "one or more Go hunt tool installs failed — AUTO-HEAL will retry"
+  fi
 
   # gf patterns (xss, sqli, ssrf, ...) into ~/.gf
   mkdir -p "$HOME/.gf"
@@ -871,14 +884,23 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 step "STEP 9 — OpenCode interceptor wrapper"
 
-# Find the real opencode binary (not a wrapper)
+# Find the real opencode binary (not a wrapper). Check the whole header, not
+# just the shebang: the wrapper uses `#!/usr/bin/env bash` on line 1.
+_is_oc_wrapper() {
+  local _h
+  _h="$(head -c 8192 "$1" 2>/dev/null | tr -d "\0" || true)"
+  [[ "$_h" == *"ROXX'S SLAVE — opencode interceptor"* ]]
+}
 REAL_OC=""
+OC_WRAPPER=""
 for _c in \
   "$HOME/.opencode/bin/opencode" \
+  "$HOME/.local/bin/.opencode-real" \
+  "/usr/local/bin/.opencode-real" \
   "/root/.opencode/bin/opencode" \
-  "$(which opencode 2>/dev/null || true)"; do
-  [[ -f "$_c" && -x "$_c" ]] || continue
-  head -1 "$_c" 2>/dev/null | grep -qiE "roxx|interceptor" && continue
+  "$(command -v opencode 2>/dev/null || true)"; do
+  [[ -n "$_c" && -f "$_c" && -x "$_c" ]] || continue
+  _is_oc_wrapper "$_c" && continue
   REAL_OC="$_c" && break
 done
 
@@ -886,8 +908,14 @@ if [[ -n "$REAL_OC" ]]; then
   WRAPPER_DST="$BIN_DIR/opencode"
   # Backup existing wrapper if it exists
   [[ -f "$WRAPPER_DST" ]] && cp "$WRAPPER_DST" "${WRAPPER_DST}.bak.$(date +%s)" 2>/dev/null || true
-  cp "$SCRIPT_DIR/scripts/opencode-wrapper.sh" "$WRAPPER_DST"
+  # Pin this install's binary into the wrapper. The preflight in the wrapper
+  # prevents the managed-service port race reported on fresh installs.
+  sed "s|__ROXX_REAL_OC__|$REAL_OC|g" "$SCRIPT_DIR/scripts/opencode-wrapper.sh" > "$WRAPPER_DST"
   chmod +x "$WRAPPER_DST"
+  OC_WRAPPER="$WRAPPER_DST"
+  # Keep an unsubstituted template for roxx-heal rebuilds
+  cp -f "$SCRIPT_DIR/scripts/opencode-wrapper.sh" "$SCRIPTS_DIR/opencode-wrapper.sh"
+  chmod +x "$SCRIPTS_DIR/opencode-wrapper.sh"
   log "Interceptor wrapper → $WRAPPER_DST ✓"
   log "Real binary → $REAL_OC"
 else
@@ -932,12 +960,13 @@ alias roxx-arsenal='\$HOME/.local/bin/roxx-arsenal'
 alias roxx-evolve='\$HOME/.local/bin/roxx-evolve'
 alias roxx-cve='\$HOME/.local/bin/roxx-cve'
 alias roxx-agent='\$HOME/.local/bin/roxx-agent'
-export PATH=\"\$PATH:\$HOME/.local/bin:\$HOME/go/bin:/usr/local/go/bin:/root/go/bin\"
+export PATH=\"$BIN_DIR:\$HOME/.local/bin:\$HOME/go/bin:/usr/local/go/bin:\$PATH\"
 export OPENCODE_THEME=roxx
 # ──────────────────────────────────────────────────────────────────────"
 
 for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
-  [[ -f "$RC" ]] || continue
+  [[ "$RC" == "$HOME/.bashrc" ]] || [[ -f "$RC" ]] || continue
+  [[ -f "$RC" ]] || touch "$RC"
   # Always remove any previous ROXX block (old script versions) and re-append the fresh one
   if grep -q "ROXX'S SLAVE — aliases" "$RC" 2>/dev/null; then
     sed -i "/# ── ROXX'S SLAVE — aliases/,/# ──────────────────────────────────────────────────────────────────────/d" "$RC" 2>/dev/null || true
@@ -1127,11 +1156,23 @@ cp "$SCRIPT_DIR/session/open-session.sh" "$SCRIPTS_DIR/open-session.sh"
 chmod +x "$SCRIPTS_DIR/open-session.sh"
 log "open-session.sh → $SCRIPTS_DIR ✓"
 
-# 1) cron @reboot
+# 1) cron @reboot + periodic auto-heal job (install/enable cron if missing)
+if ! command -v crontab &>/dev/null && command -v apt-get &>/dev/null; then
+  log "cron missing — auto-installing cron daemon..."
+  apt_install_safe cron || warn "cron install failed (systemd user autostart still available)"
+fi
 if command -v crontab &>/dev/null; then
-  ( crontab -l 2>/dev/null | grep -v "roxx-slave/scripts/open-session.sh"
-    echo "@reboot $HOME/.roxx-slave/scripts/open-session.sh" ) | crontab - 2>/dev/null \
-    && log "cron @reboot registered ✓" || true
+  if [[ $IS_ROOT -eq 1 || -n "$SUDO" ]]; then
+    $SUDO systemctl enable --now cron &>/dev/null 2>&1 || \
+    $SUDO systemctl enable --now crond &>/dev/null 2>&1 || \
+    $SUDO service cron start &>/dev/null 2>&1 || true
+  fi
+  ( crontab -l 2>/dev/null | grep -v "roxx-slave/scripts/open-session.sh" | grep -v "roxx-healer.sh --no-ui"
+    echo "@reboot $HOME/.roxx-slave/scripts/open-session.sh"
+    echo "15 3 * * * ROXX_NONINTERACTIVE=1 bash \"$SCRIPTS_DIR/roxx-healer.sh\" --no-ui >> \"$SLAVE_DIR/heal-cron.log\" 2>&1" ) | crontab - 2>/dev/null \
+    && log "cron @reboot + daily auto-heal registered ✓" || warn "Could not write crontab (autostart)"
+else
+  warn "cron unavailable — @reboot/auto-heal cron jobs skipped"
 fi
 
 # 2) systemd user unit
@@ -1143,17 +1184,20 @@ if command -v systemctl &>/dev/null && systemctl --user true &>/dev/null 2>&1; t
     && log "systemd user unit roxx-opencode-session enabled ✓" || true
 fi
 
-# 3) shell hook — every interactive shell ensures the tmux session exists
+# 3) No per-interactive-shell hook: launching a hidden OpenCode TUI from
+# .bashrc raced with the user's own `opencode` launch for the managed service
+# port (GHSA-rp8g-c8hm-hvrp). Boot autostart stays on cron + systemd user;
+# use `roxx-start` to open/attach the tmux session on demand.
 for RC in "$HOME/.bashrc" "$HOME/.zshrc"; do
-  if ! grep -q "roxx session autostart" "$RC" 2>/dev/null; then
-    printf '%s\n' \
-      '# ── roxx session autostart (open opencode session in tmux if missing) ──' \
-      'if [ -t 1 ] && command -v tmux &>/dev/null && [ -x "$HOME/.roxx-slave/scripts/open-session.sh" ]; then "$HOME/.roxx-slave/scripts/open-session.sh" &>/dev/null & fi' \
-      >> "$RC" 2>/dev/null && log "autostart hook → $RC ✓"
+  [[ -f "$RC" ]] || continue
+  if grep -q "roxx session autostart\|roxx-slave/scripts/open-session.sh" "$RC" 2>/dev/null; then
+    sed -i "/# ── roxx session autostart/d" "$RC" 2>/dev/null || true
+    sed -i "/roxx-slave\/scripts\/open-session\.sh.*&>\/dev\/null & fi/d" "$RC" 2>/dev/null || true
+    log "removed legacy per-shell autostart hook from $RC ✓"
   fi
 done
 
-log "session autostart registered: cron @reboot + systemd user + shell hook ✓"
+log "session autostart registered: cron @reboot + systemd user (use roxx-start for on-demand) ✓"
 log "attach anytime:  tmux attach -t roxx"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1279,7 +1323,7 @@ fi
 if [[ ! -x "$HOME/.local/bin/roxx-agent" && -f "$SCRIPT_DIR/agent/roxx-agent.py" ]]; then
   cp -f "$SCRIPT_DIR/agent/roxx-agent.py" "$HOME/.local/bin/roxx-agent" && chmod +x "$HOME/.local/bin/roxx-agent" && _auto_fixed=1
 fi
-if [[ $(find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null | wc -l) -lt 100000 && -d "$SCRIPT_DIR/arsenal/skills" ]]; then
+if [[ $((find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null || true) | wc -l) -lt 100000 && -d "$SCRIPT_DIR/arsenal/skills" ]]; then
   warn "arsenal incomplete — re-copying skills"
   mkdir -p "$SLAVE_DIR/arsenal/skills"
   cp -a "$SCRIPT_DIR/arsenal/skills/." "$SLAVE_DIR/arsenal/skills/" 2>/dev/null || true
@@ -1318,6 +1362,17 @@ else
   fi
 fi
 
+# Managed background service preflight — auto-moves to a free port if the
+# default/configured port is already owned by another OpenCode instance.
+if [[ -n "${OC_WRAPPER:-}" && -x "$OC_WRAPPER" ]]; then
+  if ROXX_PREFLIGHT_ONLY=1 "$OC_WRAPPER" --version >/dev/null 2>&1; then
+    _svc_port=$(sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$OC_CONFIG/service.json" 2>/dev/null | head -n1)
+    log "OpenCode service   → ready on 127.0.0.1:${_svc_port:-49374} ✓"
+  else
+    warn "OpenCode service preflight failed — run opencode once to inspect"
+  fi
+fi
+
 if [[ -f "$OC_CONFIG/opencode.jsonc" ]] && python3 -m json.tool "$OC_CONFIG/opencode.jsonc" >/dev/null 2>&1; then
   _cfg_model=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('model',''))" "$OC_CONFIG/opencode.jsonc" 2>/dev/null || true)
   log "OpenCode config    → valid JSON · model ${_cfg_model:-unset} ✓"
@@ -1329,9 +1384,28 @@ fi
 
 # session autostart / agent sanity
 [[ -x "$HOME/.local/bin/roxx-agent" ]] && log "roxx-agent         → $(command -v roxx-agent 2>/dev/null || echo "$HOME/.local/bin/roxx-agent") ✓" || warn "roxx-agent missing — will be repaired on next roxx-heal"
-_skill_count=$(find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')
+_skill_count=$((find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null || true) | wc -l | tr -d ' ')
 [[ "$_skill_count" -ge 100000 ]] && log "Arsenal            → ${_skill_count} real SKILL.md skills ✓" || warn "Arsenal → ${_skill_count} skills (expected 100000) — run roxx-heal"
 command -v tmux &>/dev/null && log "tmux               → $(tmux -V) ✓" || warn "tmux missing — re-run: bash prereq.sh"
+
+# Hunt toolchain completeness — auto-repair anything missing via the healer
+_ROXX_TOOLS=(subfinder httpx nuclei katana ffuf dalfox waybackurls gau anew gf qsreplace subzy nmap sqlmap)
+_roxx_missing_tools() {
+  local t n=0
+  for t in "${_ROXX_TOOLS[@]}"; do command -v "$t" &>/dev/null || n=$((n+1)); done
+  printf '%s' "$n"
+}
+_missing_n="$(_roxx_missing_tools)"
+if [[ "$_missing_n" == "0" ]]; then
+  log "Hunt toolchain     → all ${#_ROXX_TOOLS[@]} tools present ✓"
+else
+  warn "Hunt toolchain     → $_missing_n missing — running healer tool repair"
+  if [[ -f "$SCRIPTS_DIR/roxx-healer.sh" ]]; then bash "$SCRIPTS_DIR/roxx-healer.sh" --no-ui &>/dev/null || true; fi
+  export PATH="$PATH:$HOME/go/bin:/usr/local/go/bin:$HOME/.local/bin"
+  hash -r 2>/dev/null || true
+  _missing_n="$(_roxx_missing_tools)"
+  [[ "$_missing_n" == "0" ]] && log "Hunt toolchain     → all ${#_ROXX_TOOLS[@]} tools present ✓ (auto-fixed)" || warn "Hunt toolchain     → $_missing_n still missing (run: roxx-heal)"
+fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 # DONE

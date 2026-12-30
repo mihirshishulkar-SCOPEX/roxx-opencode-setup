@@ -1136,7 +1136,7 @@ class UI:
         handle = re.sub(r"[^A-Za-z0-9_.-]", "", handle) or "operator"
         if not acc.get("operatorId"):
             import hashlib
-            acc["operatorId"] = "ROXX-" + hashlib.sha1(f"{name}:{handle}:{time.time()}".encode()).hexdigest()[:10].upper()
+            acc["operatorId"] = "ROXX-" + hashlib.sha256(f"{name}:{handle}:{time.time()}".encode()).hexdigest()[:10].upper()
             acc["createdAt"] = datetime.now().isoformat(timespec="seconds")
         acc.update({"name": name, "handle": handle, "email": email})
         app.account = acc

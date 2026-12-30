@@ -168,10 +168,14 @@ fix_node() {
 # ── FIX 5: OPENCODE BINARY MISSING ───────────────────────────────────
 fix_opencode() {
   # Check if real opencode exists (not our wrapper)
-  local found=0
-  for p in "$HOME/.opencode/bin/opencode" "/root/.opencode/bin/opencode" \
-            "$HOME/.local/bin/.opencode-real" "/usr/local/bin/.opencode-real"; do
-    [[ -f "$p" ]] && ! head -1 "$p" 2>/dev/null | grep -qiE "roxx|bash" && found=1 && break
+  local found=0 p
+  for p in "$HOME/.opencode/bin/opencode" "$HOME/.opencode/bin/opencode-real" \
+            "$HOME/.local/bin/.opencode-real" "/usr/local/bin/.opencode-real" \
+            "/root/.opencode/bin/opencode"; do
+    [[ -n "$p" && -f "$p" && -x "$p" ]] || continue
+    local _h; _h="$(head -c 8192 "$p" 2>/dev/null | tr -d "\0" || true)"
+    [[ "$_h" == *"ROXX'S SLAVE — opencode interceptor"* ]] && continue
+    found=1; break
   done
   [[ $found -eq 1 ]] && { echo "OpenCode: found"; return; }
 
@@ -259,6 +263,70 @@ fix_core_tools() {
   ok "Core tools: installed ${missing[*]}"
 }
 
+# ── FIX 7B: HUNT TOOLCHAIN (install every missing recon/attack tool) ───
+fix_hunt_tools() {
+  echo "[$(date '+%F %T')] Checking hunt toolchain..."
+  [[ "$HOME" != "/root" && "${GOPATH:-}" == /root* ]] && export GOPATH="$HOME/go"
+  export GOPATH="${GOPATH:-$HOME/go}"
+  export GOBIN="$GOPATH/bin"
+  export PATH="$PATH:$GOBIN:/usr/local/go/bin:$HOME/.local/bin:$HOME/go/bin"
+  mkdir -p "$GOBIN" "$HOME/.gf" 2>/dev/null || true
+
+  local entries=(
+    "subfinder|github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest"
+    "httpx|github.com/projectdiscovery/httpx/cmd/httpx@latest"
+    "nuclei|github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest"
+    "katana|github.com/projectdiscovery/katana/cmd/katana@latest"
+    "ffuf|github.com/ffuf/ffuf/v2@latest"
+    "dalfox|github.com/hahwul/dalfox/v2@latest"
+    "waybackurls|github.com/tomnomnom/waybackurls@latest"
+    "gau|github.com/lc/gau/v2/cmd/gau@latest"
+    "anew|github.com/tomnomnom/anew@latest"
+    "gf|github.com/tomnomnom/gf@latest"
+    "qsreplace|github.com/tomnomnom/qsreplace@latest"
+    "subzy|github.com/PentestPad/subzy@latest"
+  )
+  local e name pkg
+  for e in "${entries[@]}"; do
+    name="${e%%|*}"
+    if ! command -v "$name" &>/dev/null; then
+      pkg="${e#*|}"
+      if command -v go &>/dev/null; then
+        echo "installing missing hunt tool: $name"
+        timeout 300 go install "$pkg" &>/dev/null && ok "hunt tool installed: $name" || bad "hunt tool install failed: $name"
+      else
+        bad "Go missing — cannot install $name"
+      fi
+    fi
+  done
+  local sys=() c
+  for c in nmap sqlmap; do command -v "$c" &>/dev/null || sys+=("$c"); done
+  if [[ ${#sys[@]} -gt 0 ]] && command -v apt-get &>/dev/null; then
+    $SUDO apt-get install -y -qq "${sys[@]}" &>/dev/null || true
+  fi
+  if [[ ! -f "$HOME/.gf/xss.json" ]]; then
+    git clone --depth 1 https://github.com/1ndianl33t/Gf-Patterns "$HOME/.gf-patterns" &>/dev/null && \
+      cp "$HOME/.gf-patterns"/*.json "$HOME/.gf/" 2>/dev/null || true
+  fi
+  ok "Hunt toolchain: verified"
+}
+
+# ── FIX 7C: OPENCODE MANAGED SERVICE PORT CONFLICT ────────────────────
+fix_opencode_service() {
+  local w
+  for w in "$HOME/.local/bin/opencode" "/usr/local/bin/opencode"; do
+    [[ -x "$w" ]] || continue
+    if grep -q "_roxx_ensure_service" "$w" 2>/dev/null; then
+      if ROXX_PREFLIGHT_ONLY=1 "$w" --version &>/dev/null; then
+        ok "OpenCode managed service: ready (port conflict auto-resolved)"
+      else
+        warn "OpenCode managed service preflight failed — run: $w"
+      fi
+      return
+    fi
+  done
+}
+
 # ── FIX 8: DNS RESOLUTION BROKEN ─────────────────────────────────────
 fix_dns() {
   nslookup github.com &>/dev/null || host github.com &>/dev/null || {
@@ -301,55 +369,60 @@ fix_opencode_wrapper() {
   local wrapper="/usr/local/bin/opencode"
   [[ $IS_ROOT -eq 0 ]] && wrapper="$HOME/.local/bin/opencode"
 
-  # Find real opencode
-  local REAL_OC=""
-  for p in "$HOME/.opencode/bin/opencode" "/root/.opencode/bin/opencode" \
-            "$(command -v opencode-real 2>/dev/null || echo '')" \
-            "$HOME/.local/bin/.opencode-real" "/usr/local/bin/.opencode-real"; do
-    [[ -f "$p" ]] && ! head -1 "$p" 2>/dev/null | grep -qiE "roxx|bash|script" && REAL_OC="$p" && break
+  # Find real opencode (never pick a wrapper)
+  local REAL_OC="" p cand
+  for p in "$HOME/.opencode/bin/opencode" "$HOME/.opencode/bin/opencode-real" \
+           "$HOME/.local/bin/.opencode-real" "/usr/local/bin/.opencode-real" \
+           "/root/.opencode/bin/opencode"; do
+    [[ -n "$p" && -f "$p" && -x "$p" ]] || continue
+    local _h; _h="$(head -c 8192 "$p" 2>/dev/null | tr -d "\0" || true)"
+    [[ "$_h" == *"ROXX'S SLAVE — opencode interceptor"* ]] && continue
+    REAL_OC="$p"; break
   done
-  [[ -z "$REAL_OC" ]] && REAL_OC="$(command -v opencode 2>/dev/null || echo '')"
+  if [[ -z "$REAL_OC" ]]; then
+    cand="$(command -v opencode 2>/dev/null || true)"
+    if [[ -n "$cand" && -f "$cand" ]] && ! grep -q "ROXX'S SLAVE — opencode interceptor" "$cand" 2>/dev/null; then
+      REAL_OC="$cand"
+    fi
+  fi
 
   [[ -z "$REAL_OC" ]] && { bad "Cannot find real opencode binary"; return; }
 
-  # Check wrapper is healthy
-  if [[ -f "$wrapper" ]] && head -1 "$wrapper" 2>/dev/null | grep -q "bash" && \
-     grep -q "ROXX" "$wrapper" 2>/dev/null && grep -q "exec" "$wrapper" 2>/dev/null; then
+  # Check wrapper is healthy (has the managed-service preflight)
+  if [[ -f "$wrapper" ]] && grep -q "ROXX'S SLAVE — opencode interceptor" "$wrapper" 2>/dev/null && \
+     grep -q "_roxx_ensure_service" "$wrapper" 2>/dev/null && \
+     grep -q 'exec "$REAL_OC"' "$wrapper" 2>/dev/null; then
     echo "opencode wrapper: OK"
     return
   fi
 
   echo "[$(date '+%F %T')] opencode wrapper broken — rebuilding..."
-  local tmp; tmp="$(mktemp /tmp/oc-fix.XXXXXX)"
-  cat > "$tmp" << 'WFIX'
+  local tmp src=""
+  for cand in \
+    "$HOME/.roxx-slave/repo/scripts/opencode-wrapper.sh" \
+    "$HOME/roxx-opencode-setup/scripts/opencode-wrapper.sh" \
+    "$HOME/.roxx-slave/scripts/opencode-wrapper.sh"; do
+    [[ -f "$cand" ]] && src="$cand" && break
+  done
+  tmp="$(mktemp /tmp/oc-fix.XXXXXX)"
+  if [[ -n "$src" ]] && grep -q "__ROXX_REAL_OC__" "$src" 2>/dev/null; then
+    sed "s|__ROXX_REAL_OC__|$REAL_OC|g" "$src" > "$tmp"
+  else
+    cat > "$tmp" << EOF
 #!/usr/bin/env bash
-# ROXX'S SLAVE — opencode interceptor v888 ABYSS OMEGA
-BANNER=""
-for _b in /usr/local/bin/roxx-banner "$HOME/.local/bin/roxx-banner"; do
-  [[ -f "$_b" ]] && BANNER="$_b" && break
-done
-if [[ -t 1 && -t 0 && "${ROXX_LAUNCHED:-0}" != "1" ]]; then
-  export ROXX_LAUNCHED=1
-  [[ -n "$BANNER" ]] && bash "$BANNER" 2>/dev/null || true
-fi
+# ROXX'S SLAVE — opencode interceptor fallback
 export OPENCODE_THEME="roxx"
-export COLORTERM="truecolor"
-WFIX
-  echo "exec \"${REAL_OC}\" \"\$@\"" >> "$tmp"
+exec "$REAL_OC" "\$@"
+EOF
+  fi
 
+  # Install only for the current user — never bake root's real binary into
+  # other users' wrappers under /home/*.
   if [[ $IS_ROOT -eq 1 ]]; then
     cp "$tmp" /usr/local/bin/opencode && chmod 755 /usr/local/bin/opencode
-    cp "$tmp" "$HOME/.local/bin/opencode" 2>/dev/null && chmod 755 "$HOME/.local/bin/opencode" 2>/dev/null || true
-    for uhome in /home/*/; do
-      [[ -d "$uhome" ]] || continue
-      mkdir -p "${uhome}.local/bin" 2>/dev/null
-      cp "$tmp" "${uhome}.local/bin/opencode" 2>/dev/null
-      chmod 755 "${uhome}.local/bin/opencode" 2>/dev/null || true
-    done
-  else
-    mkdir -p "$HOME/.local/bin"
-    cp "$tmp" "$HOME/.local/bin/opencode" && chmod 755 "$HOME/.local/bin/opencode"
   fi
+  mkdir -p "$HOME/.local/bin"
+  cp "$tmp" "$HOME/.local/bin/opencode" && chmod 755 "$HOME/.local/bin/opencode"
   rm -f "$tmp"
   ok "opencode wrapper: rebuilt pointing to $REAL_OC"
 }
@@ -617,6 +690,8 @@ else
   fix_node
   fix_opencode
   fix_opencode_wrapper
+  fix_opencode_service
+  fix_hunt_tools
   fix_permissions
   fix_cron
   fix_shell_rc
