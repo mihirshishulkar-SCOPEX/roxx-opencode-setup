@@ -19,19 +19,31 @@ warn() { printf "${Y}[WARN]${NC}  %s\n"  "$*" | tee /dev/fd/3; }
 bad()  { printf "${R}[FAIL]${NC}  %s\n"  "$*" | tee /dev/fd/3; }
 exec 3>/dev/tty 2>/dev/null || exec 3>/dev/null
 exec 4</dev/tty 2>/dev/null || exec 4</dev/null
-# ROXX_HEALER_UI: --ui skip repairs, --no-ui never show menu
-ROXX_UI_MODE="auto"; ROXX_UI_ARGS=()
+# UI is opt-in only: `roxx-heal` repairs and exits (never loops on low-end or
+# headless systems). Pass --ui (or ROXX_UI=1) to open the interactive Starter UI.
+ROXX_UI_MODE="never"; ROXX_UI_ARGS=()
+[[ "${ROXX_UI:-0}" == "1" ]] && ROXX_UI_MODE="auto"
+[[ "${ROXX_LITE:-0}" == "1" ]] && ROXX_LITE=1
 for _a in "$@"; do
   case "$_a" in
     --ui) ROXX_UI_MODE="force" ;;
     --no-ui) ROXX_UI_MODE="never" ;;
+    --lite) ROXX_LITE=1 ;;
     *) ROXX_UI_ARGS+=("$_a") ;;
   esac
 done
+# Low-resource detection (RAM < 2GB or <= 1 CPU) — avoid heavy builds/UI loops
+ROXX_LOW_RES=0
+_ROXX_MEM_KB=$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null || echo 4194304)
+_ROXX_NPROC=$(nproc 2>/dev/null || echo 2)
+if (( _ROXX_MEM_KB < 2097152 || _ROXX_NPROC < 2 )); then ROXX_LOW_RES=1; ROXX_LITE=1; fi
+[[ "${ROXX_FORCE_HEAVY:-0}" == "1" ]] && ROXX_LITE=0
+export GOMAXPROCS="${GOMAXPROCS:-$_ROXX_NPROC}"
+echo "[ENV] lite=$ROXX_LITE low_res=$ROXX_LOW_RES mem_kb=$_ROXX_MEM_KB cpus=$_ROXX_NPROC"
 
 # ── DETECT ENVIRONMENT ────────────────────────────────────────────────
 IS_ROOT=0; [[ "$(id -u)" == "0" ]] && IS_ROOT=1
-SUDO=""; [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && SUDO="sudo"
+SUDO=""; if [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && sudo -n true &>/dev/null 2>&1; then SUDO="sudo -n"; fi
 IS_WSL=0; grep -qi microsoft /proc/version 2>/dev/null && IS_WSL=1
 ARCH=$(uname -m 2>/dev/null || echo x86_64)
 OS_ID=$(grep '^ID=' /etc/os-release 2>/dev/null | cut -d= -f2 | tr -d '"' || echo linux)
@@ -56,10 +68,14 @@ fix_package_manager() {
       $SUDO rm -f /var/lib/dpkg/lock-frontend /var/lib/apt/lists/lock /var/cache/apt/archives/lock 2>/dev/null || true
       $SUDO dpkg --configure -a 2>/dev/null || true
     fi
-    # Update package list (suppress errors)
-    $SUDO apt-get update -qq 2>/dev/null || \
-      $SUDO apt-get update -qq --fix-missing 2>/dev/null || true
-    ok "apt-get: fixed and updated"
+    # Update package list (skip on low-end/lite systems to save I/O + CPU)
+    if [[ "$ROXX_LITE" != "1" ]]; then
+      $SUDO apt-get update -qq 2>/dev/null || \
+        $SUDO apt-get update -qq --fix-missing 2>/dev/null || true
+      ok "apt-get: fixed and updated"
+    else
+      ok "apt-get: repair pass skipped (lite/low-resource mode)"
+    fi
 
   elif command -v pacman &>/dev/null; then
     # Arch/Kali — fix keyring
@@ -286,6 +302,13 @@ fix_hunt_tools() {
     "qsreplace|github.com/tomnomnom/qsreplace@latest"
     "subzy|github.com/PentestPad/subzy@latest"
   )
+  if [[ "$ROXX_LITE" == "1" ]]; then
+    # Compiling nuclei/katana/dalfox from source can OOM low-end systems and
+    # cause repeated repair loops. Skip heavy Go builds in lite mode.
+    warn "lite/low-resource mode — skipping heavy Go tool builds (ROXX_FORCE_HEAVY=1 roxx-heal to override)"
+    ok "Hunt toolchain: lite check complete"
+    return
+  fi
   local e name pkg
   for e in "${entries[@]}"; do
     name="${e%%|*}"
@@ -293,7 +316,7 @@ fix_hunt_tools() {
       pkg="${e#*|}"
       if command -v go &>/dev/null; then
         echo "installing missing hunt tool: $name"
-        timeout 300 go install "$pkg" &>/dev/null && ok "hunt tool installed: $name" || bad "hunt tool install failed: $name"
+        timeout 300 go install -p "${GOMAXPROCS:-1}" "$pkg" &>/dev/null && ok "hunt tool installed: $name" || bad "hunt tool install failed: $name"
       else
         bad "Go missing — cannot install $name"
       fi
@@ -329,7 +352,7 @@ fix_opencode_service() {
 
 # ── FIX 8: DNS RESOLUTION BROKEN ─────────────────────────────────────
 fix_dns() {
-  nslookup github.com &>/dev/null || host github.com &>/dev/null || {
+  getent hosts github.com &>/dev/null || ! curl -fsSL --max-time 6 https://github.com -o /dev/null 2>/dev/null || {
     echo "[$(date '+%F %T')] DNS broken — fixing..."
     # WSL DNS fix
     if [[ $IS_WSL -eq 1 ]]; then
@@ -358,8 +381,10 @@ fix_permissions() {
   [[ -d "$HOME/go/bin" ]] && chmod -R 755 "$HOME/go/bin" 2>/dev/null || true
   [[ -d "/root/go/bin" ]] && chmod -R 755 /root/go/bin 2>/dev/null || true
 
-  # Fix /usr/local/bin perms if root
-  [[ "$(id -u)" == "0" ]] && chmod -R 755 /usr/local/bin 2>/dev/null || true
+  # Only touch ROXX-owned binaries — never chmod -R 755 all of /usr/local/bin
+  if [[ "$(id -u)" == "0" ]]; then
+    chmod 755 /usr/local/bin/opencode /usr/local/bin/roxx-* 2>/dev/null || true
+  fi
 
   ok "Permissions: fixed"
 }
@@ -539,14 +564,12 @@ _ui_run() {
 }
 
 _ui_has_tty() {
-  if [[ "$ROXX_UI_MODE" == "never" ]]; then return 1; fi
-  if [[ "$ROXX_UI_MODE" == "force" ]]; then
-    [[ -r /dev/tty && -w /dev/tty ]] && return 0
-    echo "[UI] --ui requested but no TTY (non-interactive session) — exiting."
-    return 1
-  fi
-  [[ -r /dev/tty && -w /dev/tty ]] || return 1
-  return 0
+  [[ "$ROXX_UI_MODE" == "never" ]] && return 1
+  # A real interactive terminal is required — never loop on a pty, cron,
+  # systemd, tmux-detached session or piped input.
+  [[ -t 0 && -t 3 && -t 4 ]] && return 0
+  echo "[UI] no interactive TTY — skipping Starter UI."
+  return 1
 }
 
 _ui_agent() {
@@ -568,7 +591,7 @@ _ui_agent() {
 
 starter_ui() {
   _ui_has_tty || return 0
-  local _choice=""
+  local _choice="" _empty=0
   while true; do
     _ui_clear
     _ui_print "╔══════════════════════════════════════════════════════════════╗"
@@ -590,6 +613,7 @@ starter_ui() {
       _ui_print ""
       break
     fi
+    [[ -n "$_choice" ]] && _empty=0
     case "$_choice" in
       1)
         _ui_agent
@@ -660,6 +684,9 @@ starter_ui() {
         break
         ;;
       "")
+        _empty=$((_empty + 1))
+        sleep 0.2
+        (( _empty >= 30 )) && { _ui_print "  Idle timeout — exiting Starter UI."; break; }
         ;;
       *)
         _ui_print "  Unknown option '$_choice' — choose 1-7 or q."
@@ -700,6 +727,7 @@ else
   echo ""
   echo "[$(date '+%F %T')] ☠ MEGA HEALER COMPLETE. All systems nominal."
   echo "══════════════════════════════════════════════════════"
-  printf '\n[HEALED] All systems nominal — opening ROXX Starter UI...\n' >&3 2>/dev/null || true
-  starter_ui
+  printf '\n[HEALED] All systems nominal.\n' >&3 2>/dev/null || true
+  # UI is opt-in — never auto-loop into the menu (low-end/headless safe).
+  if [[ "$ROXX_UI_MODE" != "never" ]]; then starter_ui; fi
 fi

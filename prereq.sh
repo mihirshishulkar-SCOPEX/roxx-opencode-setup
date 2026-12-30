@@ -20,10 +20,9 @@ ASSUME_YES=false
 for a in "$@"; do case "$a" in --yes|-y) ASSUME_YES=true ;; esac; done
 
 IS_ROOT=0; [[ "$(id -u)" == "0" ]] && IS_ROOT=1
-SUDO=""; [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && SUDO="sudo"
-if [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null; then
-  # verify sudo without password prompt works; if not, continue (may fail later with clear msg)
-  sudo -n true 2>/dev/null || warn "sudo may ask for a password — enter it if prompted"
+SUDO=""; if [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && sudo -n true &>/dev/null 2>&1; then SUDO="sudo -n"; fi
+if [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && [[ -z "$SUDO" ]]; then
+  warn "passwordless sudo unavailable — system package installs will be skipped; run install as root or configure sudo -n"
 fi
 
 export DEBIAN_FRONTEND=noninteractive
