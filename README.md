@@ -38,9 +38,9 @@ bash install.sh    # real install with auto error solving
 
 ---
 
-## ✅ Prerequisites — separate command, install them yourself first
+## ✅ Prerequisites — auto-installed by `install.sh` (or run separately)
 
-ROXX does **not** install system prerequisites inside the installer. Run the separate prerequisites command yourself; it downloads and installs **everything** needed (and self-fixes apt locks, dpkg state, DNS, nvm/Node failures):
+`install.sh` now auto-installs **every** prerequisite when anything is missing (and self-fixes apt locks, dpkg state, DNS, nvm/Node failures). You can still pre-install them separately with:
 
 ```bash
 git clone https://github.com/mihirshishulkar-SCOPEX/roxx-opencode-setup
@@ -50,13 +50,13 @@ bash prereq.sh
 
 What `prereq.sh` installs automatically:
 
-- **apt packages:** `git curl wget ca-certificates tmux python3 python3-pip python3-venv build-essential jq unzip zip xz-utils gnupg lsb-release golang-go nmap sqlmap dnsutils iproute2`
+- **apt packages:** `git curl wget ca-certificates tmux python3 python3-pip python3-venv build-essential jq unzip zip xz-utils gnupg lsb-release cron golang-go nmap sqlmap dnsutils iproute2`
 - **Node.js 20 LTS + npm:** existing install → **nvm** (v0.39.7) → **NodeSource 20.x** → distro fallback, with retries and error solving
 - **Go toolchain, pip sanity, PATH setup** persisted into `~/.bashrc` / `~/.zshrc`
 
 After it finishes it verifies every tool and prints `ALL PREREQUISITES READY — now run: bash install.sh`.
 
-> `--non-interactive` (used by the Windows console payload deploy) auto-runs `prereq.sh --yes` when prerequisites are missing. Interactive `bash install.sh` stops and tells you to run `bash prereq.sh` yourself.
+> Both interactive and `--non-interactive` installs auto-run `prereq.sh --yes` when prerequisites are missing, then refresh `PATH` and continue installing everything.
 
 ### What the installer deletes + upgrades
 
@@ -86,8 +86,9 @@ Everything installs automatically — nukes old setup, installs the normal **Ope
 - `npm cache clean --force` + plugin reinstall when `node_modules` is incomplete
 - invalid/missing `opencode.jsonc` automatically restored from the repo config
 - missing `roxx-agent` / incomplete arsenal re-copied automatically
-- **AUTO-HEAL** step before verification: re-installs missing node/opencode, re-runs the mega healer non-interactively, then re-verifies
+- **AUTO-HEAL** step before verification: re-installs missing node/opencode, re-runs the mega healer non-interactively (including every missing hunt tool), then re-verifies
 - global `ERR` trap writes failures to `~/.roxx-slave/install-errors.log`, clears locks/DNS, runs the healer, and tells you to resume with `bash install.sh --no-nuke`
+- `cron` daemon auto-installed/enabled with `@reboot` session autostart + daily `roxx-healer.sh --no-ui` auto-repair + 6-hour release auto-update
 
 ### 🧭 Starter UI — looped inside the repair script
 
@@ -128,7 +129,7 @@ bash install.sh --config-only
 bash install.sh --no-nuke
 bash install.sh --no-tools
 
-# Unattended install (auto-runs prereq.sh --yes when deps are missing)
+# Unattended install (auto-installs all prerequisites when deps are missing)
 bash install.sh --non-interactive
 ```
 
@@ -170,7 +171,7 @@ bash install.sh --non-interactive
 └── hunt.sh                         ← 25-phase autonomous bug bounty engine
 
 /usr/local/bin/ (or ~/.local/bin/)
-├── opencode                            ← Interceptor: auto-loads banner + sets ROXX theme
+├── opencode                            ← Interceptor: banner + theme + serialized managed-service preflight (auto-moves off a busy port)
 ├── roxx-start                          ← plain OpenCode launcher (tmux session `roxx`)
 ├── roxx-arsenal                        ← search/show/activate the 100,000-skill arsenal
 ├── roxx-evolve                         ← self-evolving CVE learner (CISA KEV + NVD → new SKILL.md)
@@ -187,8 +188,8 @@ bash install.sh --non-interactive
     └── subfinder httpx nuclei katana ffuf dalfox waybackurls gau anew gf qsreplace subzy sqlmap ...
 
 ~/roxx-opencode-setup/                  ← Persistent clone of this repo = "the session"
-└── autostart: tmux session `roxx` auto-opens on EVERY boot
-    (cron @reboot + systemd user unit + shell hook) — attach with: tmux attach -t roxx
+└── autostart: tmux session `roxx` auto-opens on boot
+    (cron @reboot + systemd user unit; no per-shell hook) — attach with: tmux attach -t roxx
 ```
 
 ---
@@ -258,8 +259,10 @@ chmod +x ~/.roxx-slave/scripts/*
 sudo cp scripts/roxx-banner /usr/local/bin/roxx-banner
 sudo chmod +x /usr/local/bin/roxx-banner
 
-# OpenCode wrapper (shows banner on launch + sets theme)
-sudo cp scripts/opencode-wrapper.sh /usr/local/bin/opencode
+# OpenCode wrapper (banner + theme + managed-service port guard)
+# install.sh pins the real binary automatically; for manual installs:
+sed "s|__ROXX_REAL_OC__|$HOME/.opencode/bin/opencode|g" scripts/opencode-wrapper.sh | sudo tee /usr/local/bin/opencode >/dev/null
+sudo chmod +x /usr/local/bin/opencode
 ```
 
 ### 5. Plugins
@@ -361,7 +364,7 @@ Menu is looped inside the healer script; `q` exits. `--ui` forces the menu, `--n
 roxx-start    # opens/attaches tmux session `roxx` running plain OpenCode
 ```
 
-No gateway, no proxy, no wrapper — just OpenCode in tmux (falls back to `opencode` directly if tmux isn't installed).
+No gateway, no proxy — just OpenCode in tmux (falls back to `opencode` directly if tmux isn't installed). The `opencode` wrapper's managed-service preflight prevents the `Managed service port 49374 ... already in use` startup error by moving to a free port when another/stale OpenCode service holds the default port.
 
 ### `roxx-prereq` — prerequisites command
 
