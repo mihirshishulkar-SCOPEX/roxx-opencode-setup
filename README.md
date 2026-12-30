@@ -95,8 +95,8 @@ Everything installs automatically — nukes old setup, installs the normal **Ope
 The **ROXX Starter UI** is embedded in `scripts/roxx-healer.sh` and loops until you quit, so it works for everyone with no extra setup:
 
 ```bash
-roxx-heal      # run full repair pass → opens Starter UI loop
-roxx-starter   # open Starter UI directly (no repair pass)
+roxx-heal      # run full repair pass and exit (never loops)
+roxx-starter   # open Starter UI explicitly (no repair pass)
 ```
 
 Menu options:
@@ -109,7 +109,7 @@ Menu options:
 7. **Check for updates** — `install.sh --autoupdate`
 8. **q** — quit
 
-In a non-TTY/CI run the menu is skipped automatically; use `roxx-healer.sh --no-ui` to force repairs only, or `--ui` to force the menu.
+The menu is **opt-in only** (`--ui` / `roxx-starter` / `ROXX_UI=1`). `roxx-heal` and all installer/cron healer calls repair and exit — no UI loop on low-end, headless, or background systems. Low-RAM (<2GB) / 1-CPU systems automatically enable `--lite` mode (serialized Go builds, skipped heavy apt/nuclei updates, fast banner). Override with `ROXX_FORCE_HEAVY=1 roxx-heal`.
 
 ---
 
@@ -164,7 +164,7 @@ bash install.sh --non-interactive
 │   └── skills/<skill-name>/SKILL.md    ← cve-* · cwe-* · wstg-* · owasp-* · payload-* · stack-* · workflow-* · titanium-hunt-protocol · roxx-arsenal-navigator
 └── scripts/
     ├── roxx-banner                     ← 14-phase boot animation (matrix rain → war cry)
-├── roxx-healer.sh                  ← Mega auto-healer (fixes 14 failure classes) + Starter UI loop
+├── roxx-healer.sh                  ← Mega auto-healer (fixes 14 failure classes; opt-in Starter UI)
 ├── roxx-starter                    ← opens Starter UI directly
 ├── roxx-heal                       ← repair + Starter UI loop
 ├── roxx-start                      ← plain OpenCode launcher in tmux
@@ -353,10 +353,10 @@ Full 50-token OpenCode v1.19 ThemeJson (dark **ABYSS** palette + light **Blood M
 
 ```bash
 roxx-starter   # direct menu
-roxx-heal      # repair pass then menu
+roxx-heal      # repair pass, then exit
 ```
 
-Menu is looped inside the healer script; `q` exits. `--ui` forces the menu, `--no-ui` disables it.
+Menu is looped inside the healer script only when explicitly requested (`roxx-starter` / `--ui`); `q` exits. `--no-ui` / `--lite` force repairs-only mode.
 
 ### `roxx-start` — plain OpenCode launcher
 

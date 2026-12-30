@@ -10,8 +10,14 @@ for _b in /usr/local/bin/roxx-banner "$HOME/.local/bin/roxx-banner" "$HOME/.roxx
   [[ -f "$_b" ]] && BANNER="$_b" && break
 done
 
-if [[ -t 1 && -t 0 && "${ROXX_LAUNCHED:-0}" != "1" && "${ROXX_PREFLIGHT_ONLY:-0}" != "1" ]]; then
+if [[ -t 1 && -t 0 && "${ROXX_LAUNCHED:-0}" != "1" && "${ROXX_PREFLIGHT_ONLY:-0}" != "1" && "${ROXX_NO_BANNER:-0}" != "1" ]]; then
   export ROXX_LAUNCHED=1
+  # Fast banner automatically on low-end systems (RAM < 2GB or <= 1 CPU)
+  [[ "${ROXX_FAST:-0}" != "1" ]] && {
+    _roxx_mem=$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null || echo 4194304)
+    _roxx_cpu=$(nproc 2>/dev/null || echo 2)
+    (( _roxx_mem < 2097152 || _roxx_cpu < 2 )) && export ROXX_FAST=1
+  }
   [[ -n "$BANNER" ]] && bash "$BANNER" 2>/dev/null || true
 fi
 

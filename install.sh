@@ -119,7 +119,7 @@ done
 
 # ── Detect environment ────────────────────────────────────────────────────
 IS_ROOT=0; [[ "$(id -u)" == "0" ]] && IS_ROOT=1
-SUDO="";   [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && SUDO="sudo"
+SUDO=""; if [[ $IS_ROOT -eq 0 ]] && command -v sudo &>/dev/null && sudo -n true &>/dev/null 2>&1; then SUDO="sudo -n"; fi
 BIN_DIR="/usr/local/bin"
 [[ $IS_ROOT -eq 0 ]] && [[ ! -w /usr/local/bin ]] && BIN_DIR="$HOME/.local/bin"
 mkdir -p "$BIN_DIR" 2>/dev/null || true
@@ -612,6 +612,16 @@ step "STEP 1B — Hunt toolchain (auto-downloading all requirements)"
   export GOBIN="$GOPATH/bin"
   export PATH="$PATH:$GOBIN:/usr/local/go/bin"
 
+  # Low-end systems (low RAM / few CPUs): serialize Go builds with -p 1 to
+  # avoid OOM kills, repeated retries, and healer/UI loops.
+  _ROXX_MEM_KB=$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null || echo 4194304)
+  _ROXX_NPROC=$(nproc 2>/dev/null || echo 2)
+  _ROXX_GO_JOBS=3
+  (( _ROXX_MEM_KB < 4194304 || _ROXX_NPROC < 4 )) && _ROXX_GO_JOBS=2
+  (( _ROXX_MEM_KB < 2097152 || _ROXX_NPROC < 2 )) && _ROXX_GO_JOBS=1
+  export GOMAXPROCS="${GOMAXPROCS:-$_ROXX_GO_JOBS}"
+  log "go build concurrency → $_ROXX_GO_JOBS (mem=${_ROXX_MEM_KB}KB cpus=$_ROXX_NPROC) ✓"
+
   # Go-based recon/attack tools — all downloaded in parallel
   mkdir -p "$SLAVE_DIR" "$(dirname "$ERR_LOG")" 2>/dev/null || true
   # Go-based recon/attack tools — name|package pairs (root packages have no
@@ -633,13 +643,14 @@ step "STEP 1B — Hunt toolchain (auto-downloading all requirements)"
   for _entry in "${GO_TOOLS[@]}"; do
     name="${_entry%%|*}"; pkg="${_entry#*|}"
     command -v "$name" &>/dev/null && { log "go: $name already present ✓"; continue; }
-    ( if retry timeout 300 go install "$pkg" &>/dev/null; then
+    ( if retry timeout 300 go install -p "$_ROXX_GO_JOBS" "$pkg" &>/dev/null; then
         log "go: downloaded+installed $name ✓"
       else
         echo "[$(date '+%F %T')] go install failed: $pkg" >> "$ERR_LOG" 2>/dev/null || true
         warn "go install failed: $pkg (auto-retried; retry manually: go install $pkg)"
         touch "$SLAVE_DIR/.go-tool-failed"
       fi ) &
+    while (( $(jobs -rp 2>/dev/null | wc -l) >= _ROXX_GO_JOBS )); do sleep 0.5; done
   done
   wait
   if [[ -f "$SLAVE_DIR/.go-tool-failed" ]]; then
@@ -661,9 +672,11 @@ step "STEP 1B — Hunt toolchain (auto-downloading all requirements)"
     [[ -f "$HOME/.gf/xss.json" ]] && log "gf patterns ✓" || soft_fail "gf patterns download failed"
   fi
 
-  # nuclei templates
-  if command -v nuclei &>/dev/null; then
+  # nuclei templates (large download — skip on low-end systems)
+  if command -v nuclei &>/dev/null && (( _ROXX_MEM_KB >= 2097152 && _ROXX_NPROC >= 2 )); then
     timeout 120 nuclei -update-templates -silent &>/dev/null || warn "nuclei templates update failed (non-fatal)"
+  else
+    warn "nuclei template update skipped on low-resource system (run nuclei -update-templates manually)"
   fi
 
   log "toolchain ready — run 'roxx-heal' anytime to re-fix anything missing ✓"
@@ -1176,7 +1189,7 @@ else
 fi
 
 # 2) systemd user unit
-if command -v systemctl &>/dev/null && systemctl --user true &>/dev/null 2>&1; then
+if command -v systemctl &>/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   mkdir -p "$HOME/.config/systemd/user"
   cp "$SCRIPT_DIR/session/roxx-opencode-session.service" "$HOME/.config/systemd/user/"
   systemctl --user daemon-reload &>/dev/null
@@ -1323,7 +1336,7 @@ fi
 if [[ ! -x "$HOME/.local/bin/roxx-agent" && -f "$SCRIPT_DIR/agent/roxx-agent.py" ]]; then
   cp -f "$SCRIPT_DIR/agent/roxx-agent.py" "$HOME/.local/bin/roxx-agent" && chmod +x "$HOME/.local/bin/roxx-agent" && _auto_fixed=1
 fi
-if [[ $((find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null || true) | wc -l) -lt 100000 && -d "$SCRIPT_DIR/arsenal/skills" ]]; then
+if [[ $( (find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null || true) | wc -l ) -lt 100000 && -d "$SCRIPT_DIR/arsenal/skills" ]]; then
   warn "arsenal incomplete — re-copying skills"
   mkdir -p "$SLAVE_DIR/arsenal/skills"
   cp -a "$SCRIPT_DIR/arsenal/skills/." "$SLAVE_DIR/arsenal/skills/" 2>/dev/null || true
@@ -1384,7 +1397,7 @@ fi
 
 # session autostart / agent sanity
 [[ -x "$HOME/.local/bin/roxx-agent" ]] && log "roxx-agent         → $(command -v roxx-agent 2>/dev/null || echo "$HOME/.local/bin/roxx-agent") ✓" || warn "roxx-agent missing — will be repaired on next roxx-heal"
-_skill_count=$((find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null || true) | wc -l | tr -d ' ')
+_skill_count=$( (find "$SLAVE_DIR/arsenal/skills" -name SKILL.md 2>/dev/null || true) | wc -l | tr -d ' ')
 [[ "$_skill_count" -ge 100000 ]] && log "Arsenal            → ${_skill_count} real SKILL.md skills ✓" || warn "Arsenal → ${_skill_count} skills (expected 100000) — run roxx-heal"
 command -v tmux &>/dev/null && log "tmux               → $(tmux -V) ✓" || warn "tmux missing — re-run: bash prereq.sh"
 
